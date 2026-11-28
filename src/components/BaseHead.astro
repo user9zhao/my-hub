@@ -9,6 +9,7 @@ interface Props {
   ogType?: 'website' | 'article';
   publishedTime?: Date;
   tags?: string[];
+  hasCover?: boolean;
 }
 
 const {
@@ -17,6 +18,7 @@ const {
   ogType = 'website',
   publishedTime,
   tags = [],
+  hasCover = false,
 } = Astro.props;
 
 const pageTitle = title ? `${title} · ${SITE.shortTitle}` : SITE.title;
@@ -61,19 +63,36 @@ const ogImageURL = SITE.ogImage ? new URL(SITE.ogImage, Astro.site ?? SITE.url) 
 
 <ClientRouter />
 
-<!-- Anti-flash theme script: defaults to obsidian dark, persists across ClientRouter swaps -->
-<script is:inline>
+<!-- Anti-flash theme & initial cover scroll lock -->
+<script is:inline define:vars={{ hasCover }}>
   (() => {
     const key = 'theme';
-    const applyTheme = (doc = document) => {
+    const applyState = (doc = document, isCoverPage = hasCover) => {
       const saved = localStorage.getItem(key);
       const isDark = saved ? saved === 'dark' : true;
       doc.documentElement.classList.toggle('dark', isDark);
       doc.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+
+      if (isCoverPage) {
+        doc.documentElement.setAttribute('data-curtain', 'closed');
+        doc.documentElement.classList.add('curtain-locked');
+        doc.body?.classList.add('curtain-locked');
+      } else {
+        doc.documentElement.removeAttribute('data-curtain');
+        doc.documentElement.classList.remove('curtain-locked');
+        doc.body?.classList.remove('curtain-locked');
+      }
     };
-    applyTheme();
-    document.addEventListener('astro:before-swap', (event) => {
-      applyTheme(event.newDocument);
-    });
+
+    applyState(document, hasCover);
+
+    if (!window.__hubHeadBound) {
+      window.__hubHeadBound = true;
+      document.addEventListener('astro:before-swap', (event) => {
+        const nextPath = new URL(event.to.href).pathname;
+        const nextIsCover = nextPath === '/';
+        applyState(event.newDocument, nextIsCover);
+      });
+    }
   })();
 </script>

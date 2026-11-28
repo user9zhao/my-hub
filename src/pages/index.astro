@@ -1,6 +1,7 @@
 ---
 import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
+import SplitCurtainCover from '../components/SplitCurtainCover.astro';
 import Icon from '../components/Icon.astro';
 import HeroTopologyCanvas from '../components/HeroTopologyCanvas.astro';
 import SpotlightCard from '../components/SpotlightCard.astro';
@@ -18,342 +19,354 @@ const latestPosts = (await getCollection('posts', ({ data }) => !data.draft))
   .slice(0, 4);
 ---
 
-<BaseLayout description={SITE.description}>
-  <!-- Asymmetric Two-Column Hero -->
-  <section class="grid grid-cols-1 items-center gap-10 pb-16 lg:grid-cols-12 lg:gap-8">
-    <div class="lg:col-span-7">
-      <!-- Role Pill Capsules -->
-      <div class="flex flex-wrap items-center gap-2">
-        {
-          PROFILE.roles.map((role, index) => (
-            <span
-              class:list={[
-                'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[11px] font-medium',
-                index === 0
-                  ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                  : 'border-zinc-200 dark:border-white/[0.1] bg-white/80 dark:bg-white/[0.03] text-zinc-600 dark:text-zinc-300',
-              ]}
-            >
-              {index === 0 && <span class="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span>}
-              {role}
-            </span>
-          ))
-        }
+<BaseLayout description={SITE.description} hasCover={true}>
+  <SplitCurtainCover />
+
+  <!-- Main Content Area Revealed Behind Split Curtain -->
+  <div id="hub-main-content" class="curtain-content-reveal scale-[0.97] opacity-0">
+    <!-- Subtle Bar to Re-close Curtain -->
+    <div class="mb-8 flex items-center justify-between gap-4 border-b border-zinc-200/70 dark:border-white/[0.08] pb-4">
+      <div class="inline-flex items-center gap-2 font-mono text-xs text-zinc-500 dark:text-zinc-400">
+        <span class="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span>
+        <span>{PROFILE.name} · {PROFILE.englishName}</span>
       </div>
 
-      <!-- Metallic Shimmer Headline -->
-      <h1 class="mt-6 text-4xl font-bold tracking-tight sm:text-5xl lg:text-[3.25rem] leading-[1.12]">
-        <span class="block text-zinc-950 dark:text-white">Hi, I’m {PROFILE.name}.</span>
-        <span class="text-metallic mt-1.5 block bg-gradient-to-r from-zinc-900 via-emerald-600 to-zinc-800 dark:from-white dark:via-zinc-300 dark:to-emerald-400 bg-clip-text text-transparent">
-          {PROFILE.headline}
-        </span>
-      </h1>
+      <button
+        type="button"
+        id="close-curtain-btn"
+        class="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 dark:border-white/[0.1] bg-white/90 dark:bg-white/[0.04] px-3 py-1 text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white hover:border-zinc-400 dark:hover:border-white/[0.2] transition-colors cursor-pointer"
+      >
+        <span>↑ 返回封面 · 合上帷幕</span>
+      </button>
+    </div>
 
-      <p class="mt-4 text-sm font-medium tracking-wide text-emerald-700 dark:text-emerald-400">
-        {PROFILE.tagline}
-      </p>
-
-      <div class="mt-4 space-y-2.5 text-[15px] leading-relaxed text-zinc-600 dark:text-zinc-400 max-w-xl">
-        {PROFILE.bio.map((line) => <p>{line}</p>)}
-      </div>
-
-      <!-- Magnetic CTA Buttons + Social Icons -->
-      <div class="mt-7 flex flex-wrap items-center gap-3">
-        <a
-          href="/projects"
-          data-magnetic
-          class="inline-flex items-center gap-2 rounded-xl bg-zinc-950 dark:bg-white px-4 py-2.5 text-xs sm:text-sm font-semibold text-white dark:text-zinc-950 shadow-sm hover:opacity-90 transition-all duration-150"
-        >
-          <Icon name="layers" class="w-4 h-4" />
-          <span>探索作品</span>
-          <Icon name="arrow-right" class="w-3.5 h-3.5" />
-        </a>
-
-        <a
-          href="/posts"
-          data-magnetic
-          class="inline-flex items-center gap-2 rounded-xl border border-zinc-200 dark:border-white/[0.12] bg-white/80 dark:bg-white/[0.04] px-4 py-2.5 text-xs sm:text-sm font-medium text-zinc-800 dark:text-zinc-200 hover:border-zinc-400 dark:hover:border-white/[0.25] transition-all duration-150"
-        >
-          <Icon name="book-open" class="w-4 h-4" />
-          <span>阅读深度长文</span>
-        </a>
-
-        <div class="flex items-center gap-1.5 pl-1">
+    <!-- Asymmetric Hero Overview + Interactive Topology Canvas -->
+    <section class="grid grid-cols-1 items-center gap-10 pb-14 lg:grid-cols-12 lg:gap-8">
+      <div class="lg:col-span-7">
+        <div class="flex flex-wrap items-center gap-2">
           {
-            SOCIALS.map((social) => (
-              <a
-                href={social.href}
-                target={social.external ? '_blank' : undefined}
-                rel={social.external ? 'noopener noreferrer' : undefined}
-                aria-label={social.label}
-                title={social.label}
-                class="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-200/80 dark:border-white/[0.08] bg-white/70 dark:bg-white/[0.03] text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:border-zinc-400 dark:hover:border-white/[0.2] transition-colors"
+            PROFILE.roles.map((role, index) => (
+              <span
+                class:list={[
+                  'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[11px] font-medium',
+                  index === 0
+                    ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                    : 'border-zinc-200 dark:border-white/[0.1] bg-white/90 dark:bg-white/[0.03] text-zinc-600 dark:text-zinc-300',
+                ]}
               >
-                <Icon name={social.name} class="w-4 h-4" />
-              </a>
+                {index === 0 && <span class="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span>}
+                {role}
+              </span>
             ))
           }
         </div>
+
+        <h2 class="mt-6 text-3xl font-bold tracking-tight sm:text-4xl lg:text-[2.75rem] leading-[1.15]">
+          <span class="block text-zinc-950 dark:text-white">你好，我是{PROFILE.name}。</span>
+          <span class="text-metallic mt-1.5 block bg-gradient-to-r from-zinc-900 via-emerald-600 to-zinc-800 dark:from-white dark:via-zinc-300 dark:to-emerald-400 bg-clip-text text-transparent">
+            {PROFILE.headline}
+          </span>
+        </h2>
+
+        <p class="mt-3.5 text-sm font-medium tracking-wide text-emerald-700 dark:text-emerald-400">
+          {PROFILE.tagline}
+        </p>
+
+        <div class="mt-4 space-y-2.5 text-[15px] leading-relaxed text-zinc-600 dark:text-zinc-400 max-w-xl">
+          {PROFILE.bio.map((line) => <p>{line}</p>)}
+        </div>
+
+        <div class="mt-7 flex flex-wrap items-center gap-3">
+          <a
+            href="/projects"
+            data-magnetic
+            class="inline-flex items-center gap-2 rounded-xl bg-zinc-950 dark:bg-white px-4 py-2.5 text-xs sm:text-sm font-semibold text-white dark:text-zinc-950 shadow-sm hover:opacity-90 transition-all duration-150"
+          >
+            <Icon name="layers" class="w-4 h-4" />
+            <span>探索作品</span>
+            <Icon name="arrow-right" class="w-3.5 h-3.5" />
+          </a>
+
+          <a
+            href="/posts"
+            data-magnetic
+            class="inline-flex items-center gap-2 rounded-xl border border-zinc-200 dark:border-white/[0.12] bg-white/95 dark:bg-white/[0.04] px-4 py-2.5 text-xs sm:text-sm font-medium text-zinc-800 dark:text-zinc-200 hover:border-zinc-400 dark:hover:border-white/[0.25] transition-all duration-150"
+          >
+            <Icon name="book-open" class="w-4 h-4" />
+            <span>阅读深度长文</span>
+          </a>
+
+          <div class="flex items-center gap-1.5 pl-1">
+            {
+              SOCIALS.map((social) => (
+                <a
+                  href={social.href}
+                  target={social.external ? '_blank' : undefined}
+                  rel={social.external ? 'noopener noreferrer' : undefined}
+                  aria-label={social.label}
+                  title={social.label}
+                  class="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-200/90 dark:border-white/[0.08] bg-white/90 dark:bg-white/[0.03] text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:border-zinc-400 dark:hover:border-white/[0.2] transition-colors"
+                >
+                  <Icon name={social.name} class="w-4 h-4" />
+                </a>
+              ))
+            }
+          </div>
+        </div>
       </div>
-    </div>
 
-    <!-- Right Visual Anchor: Interactive Topology Canvas -->
-    <div class="lg:col-span-5">
-      <HeroTopologyCanvas />
-    </div>
-  </section>
+      <div class="lg:col-span-5">
+        <HeroTopologyCanvas />
+      </div>
+    </section>
 
-  <!-- Bento Grid Matrix -->
-  <section class="pt-4">
-    <div class="mb-6 flex items-center justify-between">
-      <div>
+    <!-- Bento Grid Matrix -->
+    <section class="pt-4">
+      <div class="mb-6 flex items-center justify-between">
         <h2 class="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500 dark:text-zinc-400">
           Bento Overview · 数字工作台
         </h2>
+        <span class="font-mono text-[11px] text-zinc-400 dark:text-zinc-500">
+          {PROFILE.location}
+        </span>
       </div>
-      <span class="font-mono text-[11px] text-zinc-400 dark:text-zinc-500">
-        {PROFILE.location}
-      </span>
-    </div>
 
-    <div class="grid grid-cols-1 gap-4 md:grid-cols-12">
-      <!-- Cell 1: Flagship Project Showcase (7 cols) -->
-      {
-        flagshipProject && (
-          <SpotlightCard reveal class="md:col-span-7 flex flex-col justify-between p-6">
-            <div>
-              <div class="flex items-center justify-between gap-3">
-                <div class="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
-                  <span class="relative flex h-1.5 w-1.5">
-                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                    <span class="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500"></span>
-                  </span>
-                  <span>旗舰作品 · {flagshipProject.data.status}</span>
-                </div>
-                <a
-                  href="/projects"
-                  class="inline-flex items-center gap-1 text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors"
-                >
-                  <span>全部作品</span>
-                  <Icon name="arrow-up-right" class="w-3.5 h-3.5" />
-                </a>
-              </div>
-
-              <h3 class="mt-4 text-xl font-bold tracking-tight text-zinc-950 dark:text-white">
-                {flagshipProject.data.title}
-              </h3>
-              <p class="mt-2 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
-                {flagshipProject.data.description}
-              </p>
-
-              <!-- Mini Interactive Terminal Preview -->
-              <div class="mt-5 rounded-xl border border-zinc-200/80 dark:border-white/[0.07] bg-zinc-100/80 dark:bg-[#0d0e13] p-3.5 font-mono text-[11px] leading-relaxed">
-                <div class="flex items-center justify-between text-zinc-400 dark:text-zinc-500 border-b border-zinc-200/70 dark:border-white/[0.06] pb-2 mb-2.5">
-                  <span>{flagshipProject.data.mockupLabel ?? 'cli://preview'}</span>
-                  <span class="text-emerald-600 dark:text-emerald-400">exit 0 · 142ms</span>
-                </div>
-                <div class="text-zinc-800 dark:text-zinc-200">
-                  <span class="text-emerald-600 dark:text-emerald-400">$</span> prompt-eval run --suite ./evals/json-contract.yaml
-                </div>
-                <div class="mt-1 text-zinc-500 dark:text-zinc-400">
-                  ✓ schema-assertions: 24/24 passed · latency p95: 410ms
-                </div>
-              </div>
-            </div>
-
-            <div class="mt-5 flex flex-wrap items-center justify-between gap-3 pt-2">
-              <div class="flex flex-wrap gap-1.5">
-                {flagshipProject.data.tags.map((tag) => (
-                  <span class="rounded-md bg-zinc-100 dark:bg-white/[0.05] px-2 py-0.5 font-mono text-[11px] text-zinc-600 dark:text-zinc-300 border border-zinc-200/60 dark:border-white/[0.07]">
-                    {tag}
-                  </span>
-                ))}
-              </div>
-              {flagshipProject.data.url && (
-                <a
-                  href={flagshipProject.data.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline underline-offset-4"
-                >
-                  <span>访问项目</span>
-                  <Icon name="arrow-up-right" class="w-3.5 h-3.5" />
-                </a>
-              )}
-            </div>
-          </SpotlightCard>
-        )
-      }
-
-      <!-- Cell 2: Currently Building + Tech Radar (5 cols) -->
-      <SpotlightCard reveal class="md:col-span-5 flex flex-col justify-between p-6">
-        <div>
-          <div class="flex items-center justify-between">
-            <span class="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-amber-600 dark:text-amber-400">
-              <Icon name="terminal" class="w-3.5 h-3.5" />
-              Currently Building
-            </span>
-            <span class="rounded-full border border-amber-500/25 bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] text-amber-700 dark:text-amber-300">
-              {PROFILE.currentlyBuilding.stage}
-            </span>
-          </div>
-
-          <h3 class="mt-3 text-base font-semibold text-zinc-950 dark:text-white">
-            {PROFILE.currentlyBuilding.name}
-          </h3>
-          <p class="mt-1.5 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
-            {PROFILE.currentlyBuilding.note}
-          </p>
-
-          <!-- Progress Bar -->
-          <div class="mt-4">
-            <div class="flex items-center justify-between font-mono text-[11px] text-zinc-500 dark:text-zinc-400 mb-1.5">
-              <span>Milestone Progress</span>
-              <span class="text-zinc-900 dark:text-zinc-100">{PROFILE.currentlyBuilding.progress}%</span>
-            </div>
-            <div class="h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-white/[0.08]">
-              <div
-                class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-400"
-                style={`width: ${PROFILE.currentlyBuilding.progress}%`}
-              ></div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Tech Stack Radar Badges -->
-        <div class="mt-6 pt-5 border-t border-zinc-200/70 dark:border-white/[0.07]">
-          <div class="mb-2.5 font-mono text-[10px] uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
-            Tech Stack Radar
-          </div>
-          <div class="flex flex-wrap gap-1.5">
-            {
-              PROFILE.techRadar.map((item) => (
-                <span class="inline-flex items-center gap-1 rounded-md border border-zinc-200/80 dark:border-white/[0.08] bg-zinc-50 dark:bg-white/[0.03] px-2 py-1 font-mono text-[11px] text-zinc-700 dark:text-zinc-300">
-                  <span class="h-1 w-1 rounded-full bg-emerald-500" aria-hidden="true"></span>
-                  {item.name}
-                </span>
-              ))
-            }
-          </div>
-        </div>
-      </SpotlightCard>
-
-      <!-- Cell 3: Featured & Latest Writing (7 cols) -->
-      <SpotlightCard reveal class="md:col-span-7 flex flex-col justify-between p-6">
-        <div>
-          <div class="flex items-center justify-between mb-4">
-            <span class="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-              <Icon name="book-open" class="w-3.5 h-3.5 text-emerald-500" />
-              Latest Deep Notes
-            </span>
-            <a
-              href="/posts"
-              class="inline-flex items-center gap-1 text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors"
-            >
-              <span>全部文章</span>
-              <Icon name="arrow-right" class="w-3.5 h-3.5" />
-            </a>
-          </div>
-
-          <div class="divide-y divide-zinc-200/70 dark:divide-white/[0.06]">
-            {
-              latestPosts.map((post) => {
-                const { readingMinutes } = getContentStats(post.body);
-                return (
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-12">
+        <!-- Cell 1: Flagship Project Showcase (7 cols) -->
+        {
+          flagshipProject && (
+            <SpotlightCard reveal class="md:col-span-7 flex flex-col justify-between p-6">
+              <div>
+                <div class="flex items-center justify-between gap-3">
+                  <div class="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                    <span class="relative flex h-1.5 w-1.5">
+                      <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                      <span class="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500"></span>
+                    </span>
+                    <span>旗舰作品 · {flagshipProject.data.status}</span>
+                  </div>
                   <a
-                    href={`/posts/${post.id}`}
-                    class="group flex flex-col gap-1.5 py-3.5 first:pt-1 last:pb-1 transition-colors"
+                    href="/projects"
+                    class="inline-flex items-center gap-1 text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors"
                   >
-                    <div class="flex items-baseline justify-between gap-3">
-                      <h3 class="text-[15px] font-semibold text-zinc-900 dark:text-zinc-100 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
-                        {post.data.title}
-                      </h3>
-                      <span class="shrink-0 font-mono text-[11px] tabular-nums text-zinc-400 dark:text-zinc-500">
-                        {formatDateReadable(post.data.pubDate)}
+                    <span>全部作品</span>
+                    <Icon name="arrow-up-right" class="w-3.5 h-3.5" />
+                  </a>
+                </div>
+
+                <h3 class="mt-4 text-xl font-bold tracking-tight text-zinc-950 dark:text-white">
+                  {flagshipProject.data.title}
+                </h3>
+                <p class="mt-2 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+                  {flagshipProject.data.description}
+                </p>
+
+                <div class="mt-5 rounded-xl border border-zinc-200/80 dark:border-white/[0.07] bg-zinc-100/80 dark:bg-[#0d0e13] p-3.5 font-mono text-[11px] leading-relaxed">
+                  <div class="flex items-center justify-between text-zinc-400 dark:text-zinc-500 border-b border-zinc-200/70 dark:border-white/[0.06] pb-2 mb-2.5">
+                    <span>{flagshipProject.data.mockupLabel ?? 'cli://preview'}</span>
+                    <span class="text-emerald-600 dark:text-emerald-400">exit 0 · 142ms</span>
+                  </div>
+                  <div class="text-zinc-800 dark:text-zinc-200">
+                    <span class="text-emerald-600 dark:text-emerald-400">$</span> prompt-eval run --suite ./evals/json-contract.yaml
+                  </div>
+                  <div class="mt-1 text-zinc-500 dark:text-zinc-400">
+                    ✓ schema-assertions: 24/24 passed · latency p95: 410ms
+                  </div>
+                </div>
+              </div>
+
+              <div class="mt-5 flex flex-wrap items-center justify-between gap-3 pt-2">
+                <div class="flex flex-wrap gap-1.5">
+                  {flagshipProject.data.tags.map((tag) => (
+                    <span class="rounded-md bg-zinc-100 dark:bg-white/[0.05] px-2 py-0.5 font-mono text-[11px] text-zinc-600 dark:text-zinc-300 border border-zinc-200/60 dark:border-white/[0.07]">
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+                {flagshipProject.data.url && (
+                  <a
+                    href={flagshipProject.data.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline underline-offset-4"
+                  >
+                    <span>访问项目</span>
+                    <Icon name="arrow-up-right" class="w-3.5 h-3.5" />
+                  </a>
+                )}
+              </div>
+            </SpotlightCard>
+          )
+        }
+
+        <!-- Cell 2: Currently Building + Tech Radar (5 cols) -->
+        <SpotlightCard reveal class="md:col-span-5 flex flex-col justify-between p-6">
+          <div>
+            <div class="flex items-center justify-between">
+              <span class="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                <Icon name="terminal" class="w-3.5 h-3.5" />
+                Currently Building
+              </span>
+              <span class="rounded-full border border-amber-500/25 bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] text-amber-700 dark:text-amber-300">
+                {PROFILE.currentlyBuilding.stage}
+              </span>
+            </div>
+
+            <h3 class="mt-3 text-base font-semibold text-zinc-950 dark:text-white">
+              {PROFILE.currentlyBuilding.name}
+            </h3>
+            <p class="mt-1.5 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+              {PROFILE.currentlyBuilding.note}
+            </p>
+
+            <div class="mt-4">
+              <div class="flex items-center justify-between font-mono text-[11px] text-zinc-500 dark:text-zinc-400 mb-1.5">
+                <span>Milestone Progress</span>
+                <span class="text-zinc-900 dark:text-zinc-100">{PROFILE.currentlyBuilding.progress}%</span>
+              </div>
+              <div class="h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-white/[0.08]">
+                <div
+                  class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-400"
+                  style={`width: ${PROFILE.currentlyBuilding.progress}%`}
+                ></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-6 pt-5 border-t border-zinc-200/70 dark:border-white/[0.07]">
+            <div class="mb-2.5 font-mono text-[10px] uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+              Tech Stack Radar
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              {
+                PROFILE.techRadar.map((item) => (
+                  <span class="inline-flex items-center gap-1 rounded-md border border-zinc-200/80 dark:border-white/[0.08] bg-zinc-50 dark:bg-white/[0.03] px-2 py-1 font-mono text-[11px] text-zinc-700 dark:text-zinc-300">
+                    <span class="h-1 w-1 rounded-full bg-emerald-500" aria-hidden="true"></span>
+                    {item.name}
+                  </span>
+                ))
+              }
+            </div>
+          </div>
+        </SpotlightCard>
+
+        <!-- Cell 3: Latest Deep Notes (7 cols) -->
+        <SpotlightCard reveal class="md:col-span-7 flex flex-col justify-between p-6">
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <span class="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                <Icon name="book-open" class="w-3.5 h-3.5 text-emerald-500" />
+                Latest Deep Notes
+              </span>
+              <a
+                href="/posts"
+                class="inline-flex items-center gap-1 text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors"
+              >
+                <span>全部文章</span>
+                <Icon name="arrow-right" class="w-3.5 h-3.5" />
+              </a>
+            </div>
+
+            <div class="divide-y divide-zinc-200/70 dark:divide-white/[0.06]">
+              {
+                latestPosts.map((post) => {
+                  const { readingMinutes } = getContentStats(post.body);
+                  return (
+                    <a
+                      href={`/posts/${post.id}`}
+                      class="group flex flex-col gap-1.5 py-3.5 first:pt-1 last:pb-1 transition-colors"
+                    >
+                      <div class="flex items-baseline justify-between gap-3">
+                        <h3 class="text-[15px] font-semibold text-zinc-900 dark:text-zinc-100 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
+                          {post.data.title}
+                        </h3>
+                        <span class="shrink-0 font-mono text-[11px] tabular-nums text-zinc-400 dark:text-zinc-500">
+                          {formatDateReadable(post.data.pubDate)}
+                        </span>
+                      </div>
+                      <p class="line-clamp-1 text-xs text-zinc-600 dark:text-zinc-400">
+                        {post.data.description}
+                      </p>
+                      <div class="flex items-center gap-2 pt-0.5 text-[11px] text-zinc-400 dark:text-zinc-500">
+                        <span>{readingMinutes} min read</span>
+                        {post.data.tags.slice(0, 2).map((tag) => (
+                          <span class="rounded bg-zinc-100 dark:bg-white/[0.05] px-1.5 py-0.5 text-zinc-600 dark:text-zinc-300">
+                            #{tag}
+                          </span>
+                        ))}
+                      </div>
+                    </a>
+                  );
+                })
+              }
+            </div>
+          </div>
+        </SpotlightCard>
+
+        <!-- Cell 4: Secondary Projects + Subscribe/Connect Tile (5 cols) -->
+        <div class="md:col-span-5 flex flex-col gap-4">
+          <SpotlightCard reveal class="p-5 flex-1">
+            <div class="flex items-center justify-between mb-3">
+              <span class="font-mono text-[11px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                More Shipped Tools
+              </span>
+              <a href="/projects" class="text-xs text-zinc-500 hover:text-zinc-950 dark:hover:text-white transition-colors">
+                展厅 →
+              </a>
+            </div>
+            <div class="space-y-3">
+              {
+                secondaryProjects.map((proj) => (
+                  <a
+                    href="/projects"
+                    class="group block rounded-xl border border-zinc-200/80 dark:border-white/[0.06] bg-zinc-50/90 dark:bg-white/[0.02] p-3 hover:border-emerald-500/40 transition-colors"
+                  >
+                    <div class="flex items-center justify-between">
+                      <span class="text-sm font-semibold text-zinc-900 dark:text-zinc-100 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
+                        {proj.data.title}
+                      </span>
+                      <span class="font-mono text-[10px] text-zinc-500 dark:text-zinc-400">
+                        {proj.data.status}
                       </span>
                     </div>
-                    <p class="line-clamp-1 text-xs text-zinc-600 dark:text-zinc-400">
-                      {post.data.description}
+                    <p class="mt-1 line-clamp-1 text-xs text-zinc-500 dark:text-zinc-400">
+                      {proj.data.description}
                     </p>
-                    <div class="flex items-center gap-2 pt-0.5 text-[11px] text-zinc-400 dark:text-zinc-500">
-                      <span>{readingMinutes} min read</span>
-                      {post.data.tags.slice(0, 2).map((tag) => (
-                        <span class="rounded bg-zinc-100 dark:bg-white/[0.05] px-1.5 py-0.5 text-zinc-600 dark:text-zinc-300">
-                          #{tag}
-                        </span>
-                      ))}
-                    </div>
                   </a>
-                );
-              })
-            }
-          </div>
+                ))
+              }
+            </div>
+          </SpotlightCard>
+
+          <SpotlightCard reveal class="p-5">
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-[11px] uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                Connect & Subscribe
+              </span>
+              <Icon name="sparkles" class="w-4 h-4 text-emerald-500" />
+            </div>
+            <p class="mt-2 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+              订阅 RSS 获取长文更新，或通过 GitHub / X / 邮件与我交流架构设计与独立产品。
+            </p>
+            <div class="mt-4 flex flex-wrap gap-2">
+              <a
+                href="/rss.xml"
+                class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 px-3 py-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 transition-colors"
+              >
+                <Icon name="RSS" class="w-3.5 h-3.5" />
+                <span>RSS 订阅</span>
+              </a>
+              <a
+                href="/about"
+                class="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-white/[0.1] bg-white/95 dark:bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white transition-colors"
+              >
+                <span>关于 & 合作</span>
+                <Icon name="arrow-right" class="w-3.5 h-3.5" />
+              </a>
+            </div>
+          </SpotlightCard>
         </div>
-      </SpotlightCard>
-
-      <!-- Cell 4: Secondary Projects + Subscribe/Connect Tile (5 cols) -->
-      <div class="md:col-span-5 flex flex-col gap-4">
-        <SpotlightCard reveal class="p-5 flex-1">
-          <div class="flex items-center justify-between mb-3">
-            <span class="font-mono text-[11px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-              More Shipped Tools
-            </span>
-            <a href="/projects" class="text-xs text-zinc-500 hover:text-zinc-950 dark:hover:text-white transition-colors">
-              展厅 →
-            </a>
-          </div>
-          <div class="space-y-3">
-            {
-              secondaryProjects.map((proj) => (
-                <a
-                  href="/projects"
-                  class="group block rounded-xl border border-zinc-200/70 dark:border-white/[0.06] bg-zinc-50/70 dark:bg-white/[0.02] p-3 hover:border-emerald-500/40 transition-colors"
-                >
-                  <div class="flex items-center justify-between">
-                    <span class="text-sm font-semibold text-zinc-900 dark:text-zinc-100 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
-                      {proj.data.title}
-                    </span>
-                    <span class="font-mono text-[10px] text-zinc-500 dark:text-zinc-400">
-                      {proj.data.status}
-                    </span>
-                  </div>
-                  <p class="mt-1 line-clamp-1 text-xs text-zinc-500 dark:text-zinc-400">
-                    {proj.data.description}
-                  </p>
-                </a>
-              ))
-            }
-          </div>
-        </SpotlightCard>
-
-        <SpotlightCard reveal class="p-5">
-          <div class="flex items-center justify-between">
-            <span class="font-mono text-[11px] uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-              Connect & Subscribe
-            </span>
-            <Icon name="sparkles" class="w-4 h-4 text-emerald-500" />
-          </div>
-          <p class="mt-2 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
-            订阅 RSS 获取长文更新，或通过 GitHub / X / 邮件与我交流架构设计与独立产品。
-          </p>
-          <div class="mt-4 flex flex-wrap gap-2">
-            <a
-              href="/rss.xml"
-              class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 px-3 py-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 transition-colors"
-            >
-              <Icon name="RSS" class="w-3.5 h-3.5" />
-              <span>RSS 订阅</span>
-            </a>
-            <a
-              href="/about"
-              class="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-white/[0.1] bg-white/80 dark:bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white transition-colors"
-            >
-              <span>关于 & 合作</span>
-              <Icon name="arrow-right" class="w-3.5 h-3.5" />
-            </a>
-          </div>
-        </SpotlightCard>
       </div>
-    </div>
-  </section>
+    </section>
+  </div>
 </BaseLayout>

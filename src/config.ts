@@ -19,20 +19,37 @@ export interface TimelineItem {
 }
 
 export const SITE = {
-  title: 'Kaelen · Personal Hub',
-  shortTitle: 'Kaelen',
-  description: '后端架构师与 AI 工程实践者的沉浸式数字大本营：聚焦分布式系统、AI 工程流水线与独立产品构建。',
+  title: '小赵 · Personal Hub',
+  shortTitle: '小赵',
+  englishTitle: 'Xiao Zhao',
+  description: '小赵（Xiao Zhao）的个人数字大本营：后端架构、AI 工程实践、独立作品展厅与深度技术复盘。',
   /** 部署后请替换为你的正式域名（用于 Canonical URL、OG 标签与 Sitemap / RSS） */
   url: 'https://your-domain.com',
   locale: 'zh-CN',
-  author: 'Kaelen',
+  author: '小赵',
   ogImage: '',
 } as const;
 
+export const HERO = {
+  /**
+   * 全屏封面背景大图 URL：
+   * 默认内置高可用 Unsplash 现代建筑全景光影大图；
+   * 若要使用本地图片，请将照片放入 public/hero-bg.jpg 并把下方改为 '/hero-bg.jpg'
+   */
+  heroImage:
+    'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=2400&q=85',
+  heroImageAlt: '城市现代建筑全景光影封面',
+  title: '小赵',
+  englishTitle: 'XIAO ZHAO',
+  subtitle: '个人博客 · 后端架构与 AI 工程实践',
+  tagline: '探索真实需求，构建长久的数字产品',
+  promptText: '点击或向下滑动，开启主页',
+} as const;
+
 export const PROFILE = {
-  /** 替换为你的英文名 / 网名 / 代号 */
-  name: 'Kaelen',
-  headline: 'Building Resilient Systems & AI-Native Products.',
+  name: '小赵',
+  englishName: 'Xiao Zhao',
+  headline: '探索真实需求，构建长久的数字产品。',
   tagline: '后端架构师 / AI 工程实践者 / Build in Public',
   roles: ['Backend Architect', 'AI Engineering', 'Build in Public'],
   bio: [
@@ -40,7 +57,7 @@ export const PROFILE = {
     '崇尚克制、高密度的软件美学，以最小可行产品（MVP）持续验证真实需求，并公开沉淀技术拆解与商业复盘。',
   ],
   location: 'Shanghai / Remote',
-  availability: 'Open to Indie Collaborations & Architecture Consulting',
+  availability: '开放技术咨询与独立产品交流',
   currentlyBuilding: {
     name: 'EdgeKV Inspector v0.4',
     stage: 'Beta Testing',
@@ -95,7 +112,7 @@ export const TIMELINE: TimelineItem[] = [
   {
     period: '2025 — Present',
     role: 'Independent Maker & AI Systems Engineer',
-    org: 'Build in Public',
+    org: 'Build in Public · 小赵',
     summary: '专注用极简边缘架构打造面向开发者的 AI 工程工具与轻量 SaaS 产品。',
     highlights: [
       '发布 PromptEval CLI，构建基于确定性契约的 LLM 回归测试流',

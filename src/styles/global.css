@@ -17,7 +17,7 @@
   }
 
   body {
-    @apply bg-[#fafafa] text-zinc-900 dark:bg-[#09090b] dark:text-zinc-100 transition-colors duration-200;
+    @apply bg-[#f7f7f5] text-zinc-900 dark:bg-[#09090b] dark:text-zinc-100 transition-colors duration-200;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
@@ -26,11 +26,87 @@
   }
 }
 
+/* Lock vertical scroll when split-curtain cover is closed */
+html.curtain-locked,
+body.curtain-locked {
+  overflow: hidden !important;
+  height: 100dvh !important;
+  overscroll-behavior: none;
+}
+
+/* Split-curtain smooth hardware-accelerated animations */
+.curtain-panel {
+  transition: transform 1s cubic-bezier(0.76, 0, 0.24, 1);
+  will-change: transform;
+}
+
+.curtain-text-top,
+.curtain-text-bottom {
+  transition:
+    transform 0.88s cubic-bezier(0.76, 0, 0.24, 1),
+    opacity 0.6s ease;
+  will-change: transform, opacity;
+}
+
+.curtain-content-reveal {
+  transition:
+    transform 0.95s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.8s ease;
+  will-change: transform, opacity;
+}
+
+@keyframes gentle-bob {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(4px);
+  }
+}
+
+.animate-gentle-bob {
+  animation: gentle-bob 2.1s ease-in-out infinite;
+}
+
+/* Transparent cover header -> Frosted glass header transitions */
+html[data-curtain="closed"] .site-header-cover {
+  background-color: transparent;
+  border-color: transparent;
+  color: #ffffff;
+}
+
+html[data-curtain="closed"] .site-header-cover .header-brand,
+html[data-curtain="closed"] .site-header-cover .header-nav-link {
+  color: rgba(255, 255, 255, 0.88);
+}
+
+html[data-curtain="closed"] .site-header-cover .header-nav-link[aria-current="page"] {
+  background-color: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+html[data-curtain="closed"] .site-header-cover .header-nav-link:hover {
+  background-color: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+html[data-curtain="closed"] .site-header-cover .header-badge {
+  border-color: rgba(255, 255, 255, 0.22);
+  background-color: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.82);
+}
+
+html[data-curtain="closed"] .site-header-cover #theme-toggle {
+  border-color: rgba(255, 255, 255, 0.24);
+  background-color: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
 /* Subtle architectural grid background */
 .bg-grid-pattern {
   background-image:
-    linear-gradient(to right, rgba(113, 113, 122, 0.08) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(113, 113, 122, 0.08) 1px, transparent 1px);
+    linear-gradient(to right, rgba(113, 113, 122, 0.065) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(113, 113, 122, 0.065) 1px, transparent 1px);
   background-size: 48px 48px;
 }
 
@@ -56,7 +132,8 @@ html.dark .bg-grid-pattern {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .text-metallic {
+  .text-metallic,
+  .animate-gentle-bob {
     animation: none;
   }
 }
@@ -96,7 +173,7 @@ html.dark .bg-grid-pattern {
   border-radius: inherit;
   background: radial-gradient(
     420px circle at var(--mouse-x) var(--mouse-y),
-    rgba(16, 185, 129, 0.08),
+    rgba(16, 185, 129, 0.07),
     transparent 65%
   );
   opacity: 0;
@@ -142,7 +219,7 @@ html.dark .astro-code span {
 
 /* Enhanced Code Window wrapper injected on client */
 .code-window {
-  @apply my-6 overflow-hidden rounded-xl border border-zinc-200/90 dark:border-white/[0.08] bg-zinc-50 dark:bg-[#0d0e12] shadow-sm dark:shadow-black/40;
+  @apply my-6 overflow-hidden rounded-xl border border-zinc-200/90 dark:border-white/[0.08] bg-white dark:bg-[#0d0e12] shadow-sm dark:shadow-black/40;
 }
 
 .code-window-header {
@@ -169,7 +246,7 @@ html.dark .astro-code span {
   --tw-prose-quotes: var(--color-zinc-700);
   --tw-prose-quote-borders: var(--color-emerald-500);
   --tw-prose-code: var(--color-zinc-900);
-  --tw-prose-pre-bg: var(--color-zinc-50);
+  --tw-prose-pre-bg: var(--color-white);
   --tw-prose-th-borders: var(--color-zinc-200);
   --tw-prose-td-borders: var(--color-zinc-200);
 
@@ -208,7 +285,7 @@ html.dark .prose-hub {
 }
 
 .prose-hub :where(blockquote) {
-  @apply not-italic border-l-2 border-emerald-500/80 pl-4 py-2 pr-4 rounded-r-lg bg-zinc-100/70 dark:bg-white/[0.03] text-zinc-700 dark:text-zinc-300;
+  @apply not-italic border-l-2 border-emerald-500/80 pl-4 py-2 pr-4 rounded-r-lg bg-zinc-100/80 dark:bg-white/[0.03] text-zinc-700 dark:text-zinc-300;
 }
 
 .prose-hub :where(blockquote p)::before,

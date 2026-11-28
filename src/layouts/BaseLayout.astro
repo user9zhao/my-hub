@@ -9,34 +9,40 @@ interface Props {
   ogType?: 'website' | 'article';
   publishedTime?: Date;
   tags?: string[];
+  hasCover?: boolean;
 }
 
-const props = Astro.props;
+const { hasCover = false, ...headProps } = Astro.props;
 ---
 
 <!doctype html>
 <html lang="zh-CN" class="dark">
   <head>
-    <BaseHead {...props} />
+    <BaseHead {...headProps} hasCover={hasCover} />
   </head>
   <body class="relative min-h-screen flex flex-col overflow-x-clip">
     <!-- Global ambient grid & spotlight backdrop -->
     <div class="pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden="true">
       <div class="absolute inset-0 bg-grid-pattern [mask-image:radial-gradient(ellipse_75%_60%_at_50%_0%,#000_45%,transparent_100%)]"></div>
-      <div class="absolute -top-40 left-1/2 -translate-x-1/2 h-[420px] w-[780px] rounded-full bg-emerald-500/[0.07] dark:bg-emerald-500/[0.09] blur-[120px]"></div>
-      <div class="absolute top-32 right-[-12%] h-[340px] w-[420px] rounded-full bg-indigo-500/[0.06] dark:bg-indigo-500/[0.08] blur-[120px]"></div>
+      <div class="absolute -top-40 left-1/2 -translate-x-1/2 h-[420px] w-[780px] rounded-full bg-emerald-500/[0.05] dark:bg-emerald-500/[0.09] blur-[120px]"></div>
+      <div class="absolute top-32 right-[-12%] h-[340px] w-[420px] rounded-full bg-indigo-500/[0.04] dark:bg-indigo-500/[0.08] blur-[120px]"></div>
     </div>
 
     <!-- Subtle SVG Noise Texture -->
-    <svg class="pointer-events-none fixed inset-0 z-50 h-full w-full opacity-[0.018] dark:opacity-[0.03]" aria-hidden="true">
+    <svg class="pointer-events-none fixed inset-0 z-50 h-full w-full opacity-[0.015] dark:opacity-[0.03]" aria-hidden="true">
       <filter id="hub-noise">
         <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3" stitchTiles="stitch" />
       </filter>
       <rect width="100%" height="100%" filter="url(#hub-noise)" />
     </svg>
 
-    <Header />
-    <main class="mx-auto w-full max-w-5xl flex-1 px-5 pt-10 pb-8 sm:px-6 sm:pt-14">
+    <Header hasCover={hasCover} />
+    <main
+      class:list={[
+        'mx-auto w-full max-w-5xl flex-1 px-5 pb-8 sm:px-6',
+        hasCover ? 'pt-20 sm:pt-24' : 'pt-10 sm:pt-14',
+      ]}
+    >
       <slot />
     </main>
     <Footer />

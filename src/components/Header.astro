@@ -2,6 +2,11 @@
 import { NAV_ITEMS, SITE } from '../config';
 import ThemeToggle from './ThemeToggle.astro';
 
+interface Props {
+  hasCover?: boolean;
+}
+
+const { hasCover = false } = Astro.props;
 const currentPath = Astro.url.pathname;
 
 function isActive(href: string): boolean {
@@ -10,21 +15,28 @@ function isActive(href: string): boolean {
 }
 ---
 
-<header class="sticky top-0 z-40 border-b border-zinc-200/70 dark:border-white/[0.07] bg-white/80 dark:bg-[#09090b]/75 backdrop-blur-xl">
+<header
+  class:list={[
+    'z-50 border-b transition-all duration-500',
+    hasCover
+      ? 'site-header-cover fixed top-0 inset-x-0 border-zinc-200/70 dark:border-white/[0.08] bg-white/85 dark:bg-[#09090b]/80 backdrop-blur-md'
+      : 'sticky top-0 border-zinc-200/70 dark:border-white/[0.08] bg-white/85 dark:bg-[#09090b]/80 backdrop-blur-md',
+  ]}
+>
   <div class="mx-auto flex h-14 max-w-5xl items-center justify-between px-5 sm:px-6">
     <a
       href="/"
-      class="group inline-flex items-center gap-2.5 text-sm font-semibold tracking-tight text-zinc-950 dark:text-white"
+      class="header-brand group inline-flex items-center gap-2.5 text-sm font-semibold tracking-tight text-zinc-950 dark:text-white transition-colors"
     >
       <span class="relative flex h-2.5 w-2.5" aria-hidden="true">
         <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60"></span>
         <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
       </span>
-      <span class="group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
+      <span class="group-hover:text-emerald-500 dark:group-hover:text-emerald-400 transition-colors">
         {SITE.shortTitle}
       </span>
-      <span class="hidden sm:inline-block rounded-md border border-zinc-200 dark:border-white/[0.09] bg-zinc-100/80 dark:bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] font-normal text-zinc-500 dark:text-zinc-400">
-        hub
+      <span class="header-badge hidden sm:inline-block rounded-md border border-zinc-200 dark:border-white/[0.09] bg-zinc-100/80 dark:bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] font-normal text-zinc-500 dark:text-zinc-400 transition-colors">
+        {SITE.englishTitle}
       </span>
     </a>
 
@@ -38,10 +50,10 @@ function isActive(href: string): boolean {
                 href={item.href}
                 aria-current={active ? 'page' : undefined}
                 class:list={[
-                  'rounded-lg px-2.5 py-1.5 text-xs sm:text-[13px] transition-colors',
+                  'header-nav-link rounded-lg px-2.5 py-1.5 text-xs sm:text-[13px] transition-colors',
                   active
                     ? 'font-medium bg-zinc-900/5 dark:bg-white/[0.08] text-zinc-950 dark:text-white'
-                    : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-900/[0.03] dark:hover:bg-white/[0.04]',
+                    : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-900/[0.04] dark:hover:bg-white/[0.04]',
                 ]}
               >
                 {item.label}
