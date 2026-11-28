@@ -1,0 +1,110 @@
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    @apply bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100 transition-colors duration-150 selection:bg-zinc-900 selection:text-white dark:selection:bg-zinc-100 dark:selection:text-zinc-950;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  ::selection {
+    @apply bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950;
+  }
+}
+
+/* Shiki dual-theme support for manual .dark toggle */
+html.dark .astro-code,
+html.dark .astro-code span {
+  color: var(--shiki-dark) !important;
+  background-color: var(--shiki-dark-bg) !important;
+  font-style: var(--shiki-dark-font-style) !important;
+  font-weight: var(--shiki-dark-font-weight) !important;
+  text-decoration: var(--shiki-dark-text-decoration) !important;
+}
+
+/* Refined typography for Chinese + English technical writing */
+.prose-hub {
+  @apply prose prose-zinc dark:prose-invert max-w-[68ch];
+  --tw-prose-body: var(--color-zinc-700);
+  --tw-prose-headings: var(--color-zinc-950);
+  --tw-prose-links: var(--color-zinc-950);
+  --tw-prose-bold: var(--color-zinc-900);
+  --tw-prose-quotes: var(--color-zinc-700);
+  --tw-prose-quote-borders: var(--color-zinc-300);
+  --tw-prose-code: var(--color-zinc-900);
+  --tw-prose-pre-bg: var(--color-zinc-50);
+  --tw-prose-th-borders: var(--color-zinc-200);
+  --tw-prose-td-borders: var(--color-zinc-200);
+
+  line-height: 1.8;
+  letter-spacing: 0.01em;
+}
+
+html.dark .prose-hub {
+  --tw-prose-body: var(--color-zinc-300);
+  --tw-prose-headings: var(--color-zinc-50);
+  --tw-prose-links: var(--color-zinc-50);
+  --tw-prose-bold: var(--color-zinc-100);
+  --tw-prose-quotes: var(--color-zinc-300);
+  --tw-prose-quote-borders: var(--color-zinc-700);
+  --tw-prose-code: var(--color-zinc-100);
+  --tw-prose-pre-bg: var(--color-zinc-900);
+  --tw-prose-th-borders: var(--color-zinc-800);
+  --tw-prose-td-borders: var(--color-zinc-800);
+}
+
+.prose-hub :where(h2, h3, h4) {
+  scroll-margin-top: 5rem;
+  letter-spacing: -0.02em;
+}
+
+.prose-hub :where(p, li) {
+  text-wrap: pretty;
+}
+
+.prose-hub :where(a):not(:where([class~="not-prose"], [class~="not-prose"] *)) {
+  @apply underline decoration-zinc-300 dark:decoration-zinc-700 underline-offset-4 transition-colors hover:decoration-zinc-900 dark:hover:decoration-zinc-100;
+}
+
+.prose-hub :where(blockquote) {
+  @apply not-italic border-l-2 pl-4 text-zinc-600 dark:text-zinc-400 bg-zinc-50/70 dark:bg-zinc-900/40 py-1 pr-3 rounded-r-md;
+}
+
+.prose-hub :where(blockquote p)::before,
+.prose-hub :where(blockquote p)::after {
+  content: none;
+}
+
+.prose-hub :where(code):not(:where(pre code)) {
+  @apply rounded bg-zinc-100 dark:bg-zinc-800/80 px-1.5 py-0.5 text-[0.86em] font-medium font-mono before:content-none after:content-none border border-zinc-200/70 dark:border-zinc-700/60;
+}
+
+.prose-hub :where(pre) {
+  @apply rounded-xl border border-zinc-200 dark:border-zinc-800 px-4 py-3.5 text-[0.875rem] leading-relaxed overflow-x-auto;
+}
+
+.prose-hub :where(table) {
+  @apply w-full border-collapse text-sm my-6;
+}
+
+.prose-hub :where(thead th) {
+  @apply border-b border-zinc-300 dark:border-zinc-700 pb-2.5 pt-2 text-left font-semibold text-zinc-900 dark:text-zinc-100;
+}
+
+.prose-hub :where(tbody td) {
+  @apply border-b border-zinc-200/80 dark:border-zinc-800/80 py-2.5 align-top;
+}

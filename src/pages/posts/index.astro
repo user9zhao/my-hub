@@ -1,0 +1,184 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Icon from '../../components/Icon.astro';
+import { formatDateReadable } from '../../utils/posts';
+
+const posts = (await getCollection('posts', ({ data }) => !data.draft)).sort(
+  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
+);
+
+const allTags = Array.from(new Set(posts.flatMap((post) => post.data.tags)));
+---
+
+<BaseLayout
+  title="文章"
+  description="关于后端架构、AI 工程实践与独立开发商业复盘的写作记录。"
+>
+  <header class="pb-8 border-b border-zinc-200/70 dark:border-zinc-800/70">
+    <div class="flex items-baseline justify-between gap-4">
+      <h1 class="text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50 sm:text-3xl">
+        文章
+      </h1>
+      <a
+        href="/rss.xml"
+        class="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100 transition-colors"
+      >
+        <Icon name="RSS" class="w-3.5 h-3.5" />
+        <span>RSS 订阅</span>
+      </a>
+    </div>
+    <p class="mt-2.5 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+      技术拆解、AI 工作流与独立产品复盘。共 {posts.length} 篇。
+    </p>
+
+    {
+      allTags.length > 0 && (
+        <div id="tag-filters" class="mt-5 flex flex-wrap items-center gap-2" role="group" aria-label="按标签筛选文章">
+          <button
+            type="button"
+            data-tag="__all__"
+            aria-pressed="true"
+            class="tag-btn rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950"
+          >
+            全部
+          </button>
+          {allTags.map((tag) => (
+            <button
+              type="button"
+              data-tag={tag}
+              aria-pressed="false"
+              class="tag-btn rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 hover:border-zinc-400 dark:hover:border-zinc-600 hover:text-zinc-950 dark:hover:text-zinc-100"
+            >
+              {tag}
+            </button>
+          ))}
+        </div>
+      )
+    }
+  </header>
+
+  <section class="pt-4">
+    <ul id="posts-list">
+      {
+        posts.map((post) => (
+          <li
+            data-tags={JSON.stringify(post.data.tags)}
+            class="post-row group flex flex-col gap-1.5 py-3.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4 border-b border-zinc-100 dark:border-zinc-900 last:border-b-0"
+          >
+            <div class="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:gap-4 min-w-0">
+              <time
+                datetime={post.data.pubDate.toISOString()}
+                class="shrink-0 font-mono text-xs tabular-nums text-zinc-400 dark:text-zinc-500"
+              >
+                {formatDateReadable(post.data.pubDate)}
+              </time>
+              <a
+                href={`/posts/${post.id}`}
+                class="truncate text-[15px] font-medium text-zinc-900 dark:text-zinc-100 transition-colors group-hover:text-zinc-600 dark:group-hover:text-zinc-300"
+              >
+                {post.data.title}
+              </a>
+            </div>
+
+            {post.data.tags.length > 0 && (
+              <div class="flex shrink-0 flex-wrap items-center gap-1.5">
+                {post.data.tags.map((tag) => (
+                  <button
+                    type="button"
+                    data-inline-tag={tag}
+                    class="rounded px-1.5 py-0.5 text-[11px] text-zinc-500 dark:text-zinc-400 bg-zinc-100/80 dark:bg-zinc-900 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors cursor-pointer"
+                  >
+                    {tag}
+                  </button>
+                ))}
+              </div>
+            )}
+          </li>
+        ))
+      }
+    </ul>
+
+    <p id="empty-filter-tip" class="hidden py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
+      该标签下暂无文章。
+    </p>
+  </section>
+</BaseLayout>
+
+<script is:inline>
+  (() => {
+    const activeClasses = [
+      'border-zinc-900',
+      'bg-zinc-900',
+      'text-white',
+      'dark:border-zinc-100',
+      'dark:bg-zinc-100',
+      'dark:text-zinc-950',
+    ];
+    const inactiveClasses = [
+      'border-zinc-200',
+      'dark:border-zinc-800',
+      'bg-white',
+      'dark:bg-zinc-950',
+      'text-zinc-600',
+      'dark:text-zinc-400',
+      'hover:border-zinc-400',
+      'dark:hover:border-zinc-600',
+      'hover:text-zinc-950',
+      'dark:hover:text-zinc-100',
+    ];
+
+    const buttons = Array.from(document.querySelectorAll('.tag-btn'));
+    const rows = Array.from(document.querySelectorAll('.post-row'));
+    const emptyTip = document.getElementById('empty-filter-tip');
+
+    function applyTag(tag, updateUrl = true) {
+      let visibleCount = 0;
+      rows.forEach((row) => {
+        const tags = JSON.parse(row.getAttribute('data-tags') || '[]');
+        const matched = tag === '__all__' || tags.includes(tag);
+        row.classList.toggle('hidden', !matched);
+        if (matched) visibleCount += 1;
+      });
+
+      if (emptyTip) {
+        emptyTip.classList.toggle('hidden', visibleCount > 0);
+      }
+
+      buttons.forEach((btn) => {
+        const isCurrent = btn.getAttribute('data-tag') === tag;
+        btn.setAttribute('aria-pressed', String(isCurrent));
+        btn.classList.remove(...(isCurrent ? inactiveClasses : activeClasses));
+        btn.classList.add(...(isCurrent ? activeClasses : inactiveClasses));
+      });
+
+      if (updateUrl) {
+        const url = new URL(window.location.href);
+        if (tag === '__all__') {
+          url.searchParams.delete('tag');
+        } else {
+          url.searchParams.set('tag', tag);
+        }
+        window.history.replaceState({}, '', url);
+      }
+    }
+
+    buttons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        applyTag(btn.getAttribute('data-tag') || '__all__');
+      });
+    });
+
+    document.querySelectorAll('[data-inline-tag]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const tag = el.getAttribute('data-inline-tag');
+        if (tag) applyTag(tag);
+      });
+    });
+
+    const initialTag = new URLSearchParams(window.location.search).get('tag');
+    if (initialTag && buttons.some((b) => b.getAttribute('data-tag') === initialTag)) {
+      applyTag(initialTag, false);
+    }
+  })();
+</script>

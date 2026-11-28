@@ -1,0 +1,107 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Icon from '../components/Icon.astro';
+import ProjectCard from '../components/ProjectCard.astro';
+import PostListItem from '../components/PostListItem.astro';
+import { PROFILE, SITE, SOCIALS } from '../config';
+
+const allProjects = (await getCollection('projects')).sort(
+  (a, b) => a.data.order - b.data.order
+);
+const featuredProjects = allProjects.filter((p) => p.data.featured).slice(0, 3);
+const displayedProjects = featuredProjects.length > 0 ? featuredProjects : allProjects.slice(0, 3);
+
+const latestPosts = (await getCollection('posts', ({ data }) => !data.draft))
+  .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf())
+  .slice(0, 5);
+---
+
+<BaseLayout description={SITE.description}>
+  <!-- Hero 个人定位区 -->
+  <section class="pb-14 border-b border-zinc-200/70 dark:border-zinc-800/70">
+    <div class="inline-flex items-center gap-2 rounded-full border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/70 px-3 py-1 text-xs text-zinc-600 dark:text-zinc-400">
+      <span class="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span>
+      <span>{PROFILE.availability}</span>
+    </div>
+
+    <h1 class="mt-5 text-3xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50 sm:text-4xl">
+      {PROFILE.name}
+    </h1>
+
+    <p class="mt-2.5 text-base font-medium text-zinc-700 dark:text-zinc-300">
+      {PROFILE.tagline}
+    </p>
+
+    <div class="mt-4 space-y-2 text-[15px] leading-relaxed text-zinc-600 dark:text-zinc-400 max-w-2xl">
+      {PROFILE.bio.map((paragraph) => <p>{paragraph}</p>)}
+    </div>
+
+    <div class="mt-6 flex flex-wrap items-center gap-2.5">
+      {
+        SOCIALS.map((social) => (
+          <a
+            href={social.href}
+            target={social.external ? '_blank' : undefined}
+            rel={social.external ? 'noopener noreferrer' : undefined}
+            aria-label={social.label}
+            title={social.label}
+            class="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-3 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:border-zinc-400 dark:hover:border-zinc-600 hover:text-zinc-950 dark:hover:text-zinc-50 transition-colors"
+          >
+            <Icon name={social.name} class="w-3.5 h-3.5" />
+            <span>{social.name}</span>
+          </a>
+        ))
+      }
+    </div>
+  </section>
+
+  <!-- 精选作品 -->
+  <section class="py-12 border-b border-zinc-200/70 dark:border-zinc-800/70">
+    <div class="flex items-center justify-between mb-6">
+      <h2 class="text-sm font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+        精选作品
+      </h2>
+      <a
+        href="/projects"
+        class="inline-flex items-center gap-1 text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100 transition-colors"
+      >
+        <span>查看全部</span>
+        <Icon name="arrow-right" class="w-3.5 h-3.5" />
+      </a>
+    </div>
+
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      {displayedProjects.map((project) => <ProjectCard project={project.data} />)}
+    </div>
+  </section>
+
+  <!-- 最新文章 -->
+  <section class="pt-12">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-sm font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+        最新文章
+      </h2>
+      <a
+        href="/posts"
+        class="inline-flex items-center gap-1 text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100 transition-colors"
+      >
+        <span>全部文章</span>
+        <Icon name="arrow-right" class="w-3.5 h-3.5" />
+      </a>
+    </div>
+
+    <ul>
+      {
+        latestPosts.map((post) => (
+          <PostListItem
+            slug={post.id}
+            title={post.data.title}
+            pubDate={post.data.pubDate}
+            tags={post.data.tags}
+          />
+        ))
+      }
+    </ul>
+  </section>
+</BaseLayout>
