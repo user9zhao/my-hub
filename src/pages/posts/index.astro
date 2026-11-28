@@ -1,106 +1,159 @@
 ---
 import { getCollection } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import SpotlightCard from '../../components/SpotlightCard.astro';
 import Icon from '../../components/Icon.astro';
-import { formatDateReadable } from '../../utils/posts';
+import { formatDateReadable, getContentStats } from '../../utils/posts';
 
 const posts = (await getCollection('posts', ({ data }) => !data.draft)).sort(
   (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
 );
 
 const allTags = Array.from(new Set(posts.flatMap((post) => post.data.tags)));
+const totalWords = posts.reduce((acc, p) => acc + getContentStats(p.body).wordCount, 0);
 ---
 
 <BaseLayout
   title="文章"
-  description="关于后端架构、AI 工程实践与独立开发商业复盘的写作记录。"
+  description="关于后端架构、AI 工程实践与独立开发商业复盘的深度长文索引。"
 >
-  <header class="pb-8 border-b border-zinc-200/70 dark:border-zinc-800/70">
-    <div class="flex items-baseline justify-between gap-4">
-      <h1 class="text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50 sm:text-3xl">
-        文章
-      </h1>
+  <header class="pb-8 border-b border-zinc-200/70 dark:border-white/[0.08]">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <div class="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 font-mono text-[11px] text-emerald-700 dark:text-emerald-300">
+          <span>Engineering & Reflections</span>
+        </div>
+        <h1 class="mt-4 text-3xl font-bold tracking-tight text-zinc-950 dark:text-white sm:text-4xl">
+          深度文章
+        </h1>
+      </div>
+
       <a
         href="/rss.xml"
-        class="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100 transition-colors"
+        class="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 dark:border-white/[0.1] bg-white/80 dark:bg-white/[0.04] px-3.5 py-2 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white transition-colors"
       >
-        <Icon name="RSS" class="w-3.5 h-3.5" />
+        <Icon name="RSS" class="w-3.5 h-3.5 text-emerald-500" />
         <span>RSS 订阅</span>
       </a>
     </div>
-    <p class="mt-2.5 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
-      技术拆解、AI 工作流与独立产品复盘。共 {posts.length} 篇。
+
+    <p class="mt-2.5 text-sm text-zinc-600 dark:text-zinc-400">
+      共 {posts.length} 篇文章 · 累计约 {totalWords.toLocaleString('zh-CN')} 字输出
     </p>
 
-    {
-      allTags.length > 0 && (
-        <div id="tag-filters" class="mt-5 flex flex-wrap items-center gap-2" role="group" aria-label="按标签筛选文章">
-          <button
-            type="button"
-            data-tag="__all__"
-            aria-pressed="true"
-            class="tag-btn rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950"
-          >
-            全部
-          </button>
-          {allTags.map((tag) => (
+    <!-- Search + Tag Controls -->
+    <div class="mt-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div class="relative w-full sm:max-w-xs">
+        <Icon
+          name="search"
+          class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400 dark:text-zinc-500"
+        />
+        <input
+          id="post-search"
+          type="search"
+          placeholder="搜索标题、摘要或标签..."
+          aria-label="搜索文章"
+          class="w-full rounded-xl border border-zinc-200 dark:border-white/[0.1] bg-white/80 dark:bg-white/[0.03] pl-9 pr-10 py-2 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:border-emerald-500/60 focus:outline-none focus:ring-2 focus:ring-emerald-500/15 transition-all"
+        />
+        <kbd class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-zinc-200 dark:border-white/[0.1] bg-zinc-100 dark:bg-white/[0.05] px-1.5 py-0.5 font-mono text-[10px] text-zinc-400">
+          /
+        </kbd>
+      </div>
+
+      {
+        allTags.length > 0 && (
+          <div id="tag-filters" class="flex flex-wrap items-center gap-1.5" role="group" aria-label="按标签筛选文章">
             <button
               type="button"
-              data-tag={tag}
-              aria-pressed="false"
-              class="tag-btn rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 hover:border-zinc-400 dark:hover:border-zinc-600 hover:text-zinc-950 dark:hover:text-zinc-100"
+              data-tag="__all__"
+              aria-pressed="true"
+              class="tag-btn rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-zinc-950"
             >
-              {tag}
+              全部
             </button>
-          ))}
-        </div>
-      )
-    }
+            {allTags.map((tag) => (
+              <button
+                type="button"
+                data-tag={tag}
+                aria-pressed="false"
+                class="tag-btn rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer border-zinc-200 dark:border-white/[0.1] bg-white/80 dark:bg-white/[0.03] text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white"
+              >
+                {tag}
+              </button>
+            ))}
+          </div>
+        )
+      }
+    </div>
   </header>
 
-  <section class="pt-4">
-    <ul id="posts-list">
+  <section class="pt-7">
+    <div id="posts-list" class="space-y-4">
       {
-        posts.map((post) => (
-          <li
-            data-tags={JSON.stringify(post.data.tags)}
-            class="post-row group flex flex-col gap-1.5 py-3.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4 border-b border-zinc-100 dark:border-zinc-900 last:border-b-0"
-          >
-            <div class="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:gap-4 min-w-0">
-              <time
-                datetime={post.data.pubDate.toISOString()}
-                class="shrink-0 font-mono text-xs tabular-nums text-zinc-400 dark:text-zinc-500"
-              >
-                {formatDateReadable(post.data.pubDate)}
-              </time>
-              <a
-                href={`/posts/${post.id}`}
-                class="truncate text-[15px] font-medium text-zinc-900 dark:text-zinc-100 transition-colors group-hover:text-zinc-600 dark:group-hover:text-zinc-300"
-              >
-                {post.data.title}
-              </a>
-            </div>
-
-            {post.data.tags.length > 0 && (
-              <div class="flex shrink-0 flex-wrap items-center gap-1.5">
-                {post.data.tags.map((tag) => (
-                  <button
-                    type="button"
-                    data-inline-tag={tag}
-                    class="rounded px-1.5 py-0.5 text-[11px] text-zinc-500 dark:text-zinc-400 bg-zinc-100/80 dark:bg-zinc-900 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors cursor-pointer"
+        posts.map((post) => {
+          const { wordCount, readingMinutes } = getContentStats(post.body);
+          return (
+            <div
+              class="post-row"
+              data-title={post.data.title.toLowerCase()}
+              data-desc={post.data.description.toLowerCase()}
+              data-tags={JSON.stringify(post.data.tags)}
+            >
+              <SpotlightCard as="article" reveal class="group p-5 sm:p-6">
+                <div class="flex flex-col gap-2 sm:flex-row sm:items-baseline sm:justify-between">
+                  <a
+                    href={`/posts/${post.id}`}
+                    class="text-lg font-semibold tracking-tight text-zinc-950 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors"
                   >
-                    {tag}
-                  </button>
-                ))}
-              </div>
-            )}
-          </li>
-        ))
-      }
-    </ul>
+                    {post.data.title}
+                  </a>
+                  <time
+                    datetime={post.data.pubDate.toISOString()}
+                    class="shrink-0 font-mono text-xs tabular-nums text-zinc-400 dark:text-zinc-500"
+                  >
+                    {formatDateReadable(post.data.pubDate)}
+                  </time>
+                </div>
 
-    <p id="empty-filter-tip" class="hidden py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
-      该标签下暂无文章。
+                <p class="mt-2 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+                  {post.data.description}
+                </p>
+
+                <div class="mt-4 flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-zinc-200/70 dark:border-white/[0.06]">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    {post.data.tags.map((tag) => (
+                      <button
+                        type="button"
+                        data-inline-tag={tag}
+                        class="rounded-md border border-zinc-200/70 dark:border-white/[0.07] bg-zinc-100/80 dark:bg-white/[0.04] px-2 py-0.5 text-[11px] text-zinc-600 dark:text-zinc-300 hover:border-emerald-500/40 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors cursor-pointer"
+                      >
+                        #{tag}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div class="flex items-center gap-3 font-mono text-[11px] text-zinc-400 dark:text-zinc-500">
+                    <span>{wordCount.toLocaleString('zh-CN')} 字</span>
+                    <span>·</span>
+                    <span>约 {readingMinutes} 分钟</span>
+                    <a
+                      href={`/posts/${post.id}`}
+                      class="inline-flex items-center gap-1 font-sans font-medium text-zinc-700 dark:text-zinc-300 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors"
+                    >
+                      <span>阅读</span>
+                      <Icon name="arrow-right" class="w-3.5 h-3.5" />
+                    </a>
+                  </div>
+                </div>
+              </SpotlightCard>
+            </div>
+          );
+        })
+      }
+    </div>
+
+    <p id="empty-filter-tip" class="hidden py-14 text-center text-sm text-zinc-500 dark:text-zinc-400">
+      没有匹配的文章，请尝试切换标签或清空搜索关键词。
     </p>
   </section>
 </BaseLayout>
@@ -111,74 +164,136 @@ const allTags = Array.from(new Set(posts.flatMap((post) => post.data.tags)));
       'border-zinc-900',
       'bg-zinc-900',
       'text-white',
-      'dark:border-zinc-100',
-      'dark:bg-zinc-100',
+      'dark:border-white',
+      'dark:bg-white',
       'dark:text-zinc-950',
     ];
     const inactiveClasses = [
       'border-zinc-200',
-      'dark:border-zinc-800',
-      'bg-white',
-      'dark:bg-zinc-950',
+      'dark:border-white/[0.1]',
+      'bg-white/80',
+      'dark:bg-white/[0.03]',
       'text-zinc-600',
       'dark:text-zinc-400',
-      'hover:border-zinc-400',
-      'dark:hover:border-zinc-600',
       'hover:text-zinc-950',
-      'dark:hover:text-zinc-100',
+      'dark:hover:text-white',
     ];
 
-    const buttons = Array.from(document.querySelectorAll('.tag-btn'));
-    const rows = Array.from(document.querySelectorAll('.post-row'));
-    const emptyTip = document.getElementById('empty-filter-tip');
+    let shortcutBound = false;
 
-    function applyTag(tag, updateUrl = true) {
-      let visibleCount = 0;
-      rows.forEach((row) => {
-        const tags = JSON.parse(row.getAttribute('data-tags') || '[]');
-        const matched = tag === '__all__' || tags.includes(tag);
-        row.classList.toggle('hidden', !matched);
-        if (matched) visibleCount += 1;
-      });
+    const initPostsFilter = () => {
+      const searchInput = document.getElementById('post-search');
+      const buttons = Array.from(document.querySelectorAll('.tag-btn'));
+      const rows = Array.from(document.querySelectorAll('.post-row'));
+      const emptyTip = document.getElementById('empty-filter-tip');
+      if (!searchInput || rows.length === 0) return;
 
-      if (emptyTip) {
-        emptyTip.classList.toggle('hidden', visibleCount > 0);
+      let activeTag = '__all__';
+      let query = '';
+
+      const applyFilters = (updateUrl = true) => {
+        let visibleCount = 0;
+        const q = query.trim().toLowerCase();
+
+        rows.forEach((row) => {
+          const tags = JSON.parse(row.getAttribute('data-tags') || '[]');
+          const title = row.getAttribute('data-title') || '';
+          const desc = row.getAttribute('data-desc') || '';
+          const tagMatch = activeTag === '__all__' || tags.includes(activeTag);
+          const queryMatch =
+            !q ||
+            title.includes(q) ||
+            desc.includes(q) ||
+            tags.some((t) => t.toLowerCase().includes(q));
+
+          const matched = tagMatch && queryMatch;
+          row.classList.toggle('hidden', !matched);
+          if (matched) visibleCount += 1;
+        });
+
+        if (emptyTip) {
+          emptyTip.classList.toggle('hidden', visibleCount > 0);
+        }
+
+        buttons.forEach((btn) => {
+          const isCurrent = btn.getAttribute('data-tag') === activeTag;
+          btn.setAttribute('aria-pressed', String(isCurrent));
+          btn.classList.remove(...(isCurrent ? inactiveClasses : activeClasses));
+          btn.classList.add(...(isCurrent ? activeClasses : inactiveClasses));
+        });
+
+        if (updateUrl) {
+          const url = new URL(window.location.href);
+          if (activeTag === '__all__') {
+            url.searchParams.delete('tag');
+          } else {
+            url.searchParams.set('tag', activeTag);
+          }
+          window.history.replaceState({}, '', url);
+        }
+      };
+
+      if (searchInput.dataset.bound !== 'true') {
+        searchInput.dataset.bound = 'true';
+        searchInput.addEventListener('input', () => {
+          query = searchInput.value;
+          applyFilters(false);
+        });
+        searchInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            searchInput.value = '';
+            query = '';
+            applyFilters(false);
+            searchInput.blur();
+          }
+        });
       }
 
       buttons.forEach((btn) => {
-        const isCurrent = btn.getAttribute('data-tag') === tag;
-        btn.setAttribute('aria-pressed', String(isCurrent));
-        btn.classList.remove(...(isCurrent ? inactiveClasses : activeClasses));
-        btn.classList.add(...(isCurrent ? activeClasses : inactiveClasses));
+        if (btn.dataset.bound === 'true') return;
+        btn.dataset.bound = 'true';
+        btn.addEventListener('click', () => {
+          activeTag = btn.getAttribute('data-tag') || '__all__';
+          applyFilters();
+        });
       });
 
-      if (updateUrl) {
-        const url = new URL(window.location.href);
-        if (tag === '__all__') {
-          url.searchParams.delete('tag');
-        } else {
-          url.searchParams.set('tag', tag);
-        }
-        window.history.replaceState({}, '', url);
+      document.querySelectorAll('[data-inline-tag]').forEach((el) => {
+        if (el.dataset.bound === 'true') return;
+        el.dataset.bound = 'true';
+        el.addEventListener('click', () => {
+          const tag = el.getAttribute('data-inline-tag');
+          if (tag) {
+            activeTag = tag;
+            applyFilters();
+          }
+        });
+      });
+
+      const initialTag = new URLSearchParams(window.location.search).get('tag');
+      if (initialTag && buttons.some((b) => b.getAttribute('data-tag') === initialTag)) {
+        activeTag = initialTag;
+        applyFilters(false);
       }
-    }
 
-    buttons.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        applyTag(btn.getAttribute('data-tag') || '__all__');
-      });
-    });
+      if (!shortcutBound) {
+        shortcutBound = true;
+        document.addEventListener('keydown', (e) => {
+          const input = document.getElementById('post-search');
+          if (!input) return;
+          const target = e.target;
+          const isTyping =
+            target instanceof HTMLElement &&
+            (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+          if (e.key === '/' && !isTyping) {
+            e.preventDefault();
+            input.focus();
+          }
+        });
+      }
+    };
 
-    document.querySelectorAll('[data-inline-tag]').forEach((el) => {
-      el.addEventListener('click', () => {
-        const tag = el.getAttribute('data-inline-tag');
-        if (tag) applyTag(tag);
-      });
-    });
-
-    const initialTag = new URLSearchParams(window.location.search).get('tag');
-    if (initialTag && buttons.some((b) => b.getAttribute('data-tag') === initialTag)) {
-      applyTag(initialTag, false);
-    }
+    initPostsFilter();
+    document.addEventListener('astro:page-load', initPostsFilter);
   })();
 </script>

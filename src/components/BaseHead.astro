@@ -1,4 +1,5 @@
 ---
+import { ClientRouter } from 'astro:transitions';
 import '../styles/global.css';
 import { SITE } from '../config';
 
@@ -58,22 +59,21 @@ const ogImageURL = SITE.ogImage ? new URL(SITE.ogImage, Astro.site ?? SITE.url) 
 <meta name="twitter:description" content={description} />
 {ogImageURL && <meta name="twitter:image" content={ogImageURL} />}
 
-<!-- Anti-flash theme script: runs synchronously before first paint -->
+<ClientRouter />
+
+<!-- Anti-flash theme script: defaults to obsidian dark, persists across ClientRouter swaps -->
 <script is:inline>
   (() => {
     const key = 'theme';
-    const root = document.documentElement;
-    const saved = localStorage.getItem(key);
-    const media = window.matchMedia('(prefers-color-scheme: dark)');
-    const apply = (isDark) => {
-      root.classList.toggle('dark', isDark);
-      root.style.colorScheme = isDark ? 'dark' : 'light';
+    const applyTheme = (doc = document) => {
+      const saved = localStorage.getItem(key);
+      const isDark = saved ? saved === 'dark' : true;
+      doc.documentElement.classList.toggle('dark', isDark);
+      doc.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
     };
-    apply(saved === 'dark' || (!saved && media.matches));
-    media.addEventListener('change', (e) => {
-      if (!localStorage.getItem(key)) {
-        apply(e.matches);
-      }
+    applyTheme();
+    document.addEventListener('astro:before-swap', (event) => {
+      applyTheme(event.newDocument);
     });
   })();
 </script>

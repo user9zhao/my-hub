@@ -4,13 +4,19 @@ description: "为什么我放弃重型博客与 SaaS 平台，回归静态站点
 pubDate: 2026-11-28
 tags: ["独立开发", "复盘"]
 draft: false
+featured: true
 ---
+import Callout from '../../components/Callout.astro';
 
 作为一名长期写后端代码的工程师，我过去掉进过同一个坑三次：**每次想认真写点东西或展示作品，最后都变成了在折腾后台管理系统、数据库迁移和评论权限。**
 
 结果就是系统搭好了，文章却一篇没发。
 
-这一次，我决定彻底反过来做减法：用 **Astro + Tailwind CSS + Cloudflare Pages** 构建一个「零后端、纯静态、高信息密度」的个人数字大本营（Personal Hub）。
+这一次，我决定彻底反过来做减法：用 **Astro + Tailwind CSS + Cloudflare Pages** 构建一个「零后端、纯静态、高视觉表现力」的个人数字大本营（Personal Hub）。
+
+<Callout type="insight" title="核心原则：把复杂度留在构建期">
+  静态站点并不意味着简陋。通过构建期类型校验、Shiki 双主题代码高亮与原生的 View Transitions，我们可以在零运维数据库的前提下，获得接近顶级 SaaS 官网的交互质感。
+</Callout>
 
 ## 1. 为什么独立开发者需要自己的 Hub
 
@@ -22,7 +28,7 @@ draft: false
 
 1. **清晰传达定位**：让第一次访问的人在 5 秒内看懂我是谁、在做什么。
 2. **长期挂载 MVP**：所有随手做的小工具、开源脚本和子域名 SaaS，都有一个统一的展示索引。
-3. **沉淀深度复盘**：把碎片化的动态讨论沉淀为可检索、可订阅（RSS）的结构化文章。
+3. **沉淀深度复盘**：把碎片化的动态讨论沉淀为可检索、可订阅（RSS）的结构化长文。
 
 ## 2. 技术选型与架构取舍
 
@@ -32,7 +38,7 @@ draft: false
 | :--- | :--- | :--- |
 | 运行时依赖 | Node/Go 服务 + PostgreSQL | 零后端，构建后全静态 HTML/CSS |
 | 内容管理 | 富文本后台 + 对象存储 | Git 仓库内本地 `.md` / `.mdx` |
-| 首屏 JS 体积 | 往往 > 150 KB | 接近 `0 KB`（仅主题切换与轻筛选） |
+| 首屏 JS 体积 | 往往 > 150 KB | 极轻量原生交互脚本 + Canvas |
 | 托管与运维成本 | 云服务器 + HTTPS 续签 | Cloudflare Pages 免费边缘托管 |
 
 ## 3. 内容驱动的强类型约束
@@ -53,18 +59,21 @@ export const posts = defineCollection({
     pubDate: z.coerce.date(),
     tags: z.array(z.string()).default([]),
     draft: z.boolean().default(false),
+    featured: z.boolean().default(false),
   }),
 });
 ```
 
-只要少写一个日期或把标签类型写错，`npm run build` 就会在本地直接拦住错误，不会把残缺页面发布到线上。
+<Callout type="tip" title="构建门禁">
+  只要少写一个日期或把标签类型写错，<code>npm run build</code> 就会在本地直接拦住错误，绝不把残缺页面发布到线上。
+</Callout>
 
 ## 4. 接下来 30 天的计划
 
 站点上线只是第 1 天，真正决定它是否有价值的，是后续稳定的输出节奏：
 
 - 每两周发布一篇真实的技术拆解或商业复盘，拒绝纯翻译搬运。
-- 持续推进手头的两个独立小工具，并在 `/projects` 页面公开状态更新。
+- 持续推进手头的独立小工具（PromptEval CLI 与 EdgeKV Inspector），并在 `/projects` 页面公开状态更新。
 - 保持代码与设计的克制，**不为还没发生的需求提前过度设计**。
 
 如果你也正在做自己的独立产品，欢迎通过页脚邮件或 X 与我交流。

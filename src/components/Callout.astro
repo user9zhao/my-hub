@@ -1,0 +1,51 @@
+---
+import Icon from './Icon.astro';
+
+interface Props {
+  type?: 'tip' | 'warning' | 'insight' | 'note';
+  title?: string;
+}
+
+const { type = 'tip', title } = Astro.props;
+
+const config = {
+  tip: {
+    label: '工程提示',
+    icon: 'lightbulb' as const,
+    wrap: 'border-emerald-500/30 bg-emerald-500/[0.06] dark:bg-emerald-500/[0.07]',
+    titleColor: 'text-emerald-700 dark:text-emerald-300',
+    iconColor: 'text-emerald-600 dark:text-emerald-400',
+  },
+  warning: {
+    label: '注意事项',
+    icon: 'alert-triangle' as const,
+    wrap: 'border-amber-500/35 bg-amber-500/[0.07] dark:bg-amber-500/[0.08]',
+    titleColor: 'text-amber-700 dark:text-amber-300',
+    iconColor: 'text-amber-600 dark:text-amber-400',
+  },
+  insight: {
+    label: '核心洞察',
+    icon: 'zap' as const,
+    wrap: 'border-indigo-500/35 bg-indigo-500/[0.06] dark:bg-indigo-500/[0.08]',
+    titleColor: 'text-indigo-700 dark:text-indigo-300',
+    iconColor: 'text-indigo-600 dark:text-indigo-400',
+  },
+  note: {
+    label: '补充说明',
+    icon: 'sparkles' as const,
+    wrap: 'border-zinc-400/35 bg-zinc-500/[0.06] dark:bg-white/[0.04]',
+    titleColor: 'text-zinc-800 dark:text-zinc-200',
+    iconColor: 'text-zinc-600 dark:text-zinc-400',
+  },
+}[type];
+---
+
+<aside class:list={['not-prose my-6 rounded-xl border px-4 py-3.5 sm:px-5', config.wrap]}>
+  <div class:list={['flex items-center gap-2 text-xs font-semibold tracking-wide uppercase', config.titleColor]}>
+    <Icon name={config.icon} class={`w-4 h-4 shrink-0 ${config.iconColor}`} />
+    <span>{title ?? config.label}</span>
+  </div>
+  <div class="mt-2 text-sm leading-relaxed text-zinc-700 dark:text-zinc-300 [&>p]:m-0 [&>p+p]:mt-2">
+    <slot />
+  </div>
+</aside>

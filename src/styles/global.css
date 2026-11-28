@@ -17,12 +17,116 @@
   }
 
   body {
-    @apply bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100 transition-colors duration-150 selection:bg-zinc-900 selection:text-white dark:selection:bg-zinc-100 dark:selection:text-zinc-950;
+    @apply bg-[#fafafa] text-zinc-900 dark:bg-[#09090b] dark:text-zinc-100 transition-colors duration-200;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
   ::selection {
-    @apply bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950;
+    @apply bg-emerald-500/20 text-zinc-950 dark:bg-emerald-400/25 dark:text-white;
+  }
+}
+
+/* Subtle architectural grid background */
+.bg-grid-pattern {
+  background-image:
+    linear-gradient(to right, rgba(113, 113, 122, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(113, 113, 122, 0.08) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+html.dark .bg-grid-pattern {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+}
+
+/* Metallic shimmer text animation */
+@keyframes shimmer-sweep {
+  0% {
+    background-position: 180% center;
+  }
+  100% {
+    background-position: -80% center;
+  }
+}
+
+.text-metallic {
+  background-size: 220% auto;
+  animation: shimmer-sweep 7s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .text-metallic {
+    animation: none;
+  }
+}
+
+/* Mouse-tracking Spotlight Card */
+.spotlight-card {
+  --mouse-x: -999px;
+  --mouse-y: -999px;
+  position: relative;
+}
+
+.spotlight-card::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: radial-gradient(
+    360px circle at var(--mouse-x) var(--mouse-y),
+    rgba(16, 185, 129, 0.55),
+    rgba(99, 102, 241, 0.25) 40%,
+    transparent 70%
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.spotlight-card::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    420px circle at var(--mouse-x) var(--mouse-y),
+    rgba(16, 185, 129, 0.08),
+    transparent 65%
+  );
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.spotlight-card:hover::before,
+.spotlight-card:hover::after {
+  opacity: 1;
+}
+
+/* Scroll reveal animation */
+[data-reveal] {
+  opacity: 0;
+  transform: translateY(14px);
+  transition:
+    opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-reveal="visible"] {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-reveal] {
+    opacity: 1;
+    transform: none;
+    transition: none;
   }
 }
 
@@ -36,40 +140,63 @@ html.dark .astro-code span {
   text-decoration: var(--shiki-dark-text-decoration) !important;
 }
 
+/* Enhanced Code Window wrapper injected on client */
+.code-window {
+  @apply my-6 overflow-hidden rounded-xl border border-zinc-200/90 dark:border-white/[0.08] bg-zinc-50 dark:bg-[#0d0e12] shadow-sm dark:shadow-black/40;
+}
+
+.code-window-header {
+  @apply flex items-center justify-between border-b border-zinc-200/80 dark:border-white/[0.06] bg-zinc-100/80 dark:bg-white/[0.025] px-4 py-2 text-xs;
+}
+
+.code-window pre.astro-code {
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background-color: transparent !important;
+  padding: 1rem 1.125rem !important;
+  font-size: 0.855rem !important;
+  line-height: 1.7 !important;
+}
+
 /* Refined typography for Chinese + English technical writing */
 .prose-hub {
   @apply prose prose-zinc dark:prose-invert max-w-[68ch];
   --tw-prose-body: var(--color-zinc-700);
   --tw-prose-headings: var(--color-zinc-950);
-  --tw-prose-links: var(--color-zinc-950);
-  --tw-prose-bold: var(--color-zinc-900);
+  --tw-prose-links: var(--color-emerald-700);
+  --tw-prose-bold: var(--color-zinc-950);
   --tw-prose-quotes: var(--color-zinc-700);
-  --tw-prose-quote-borders: var(--color-zinc-300);
+  --tw-prose-quote-borders: var(--color-emerald-500);
   --tw-prose-code: var(--color-zinc-900);
   --tw-prose-pre-bg: var(--color-zinc-50);
   --tw-prose-th-borders: var(--color-zinc-200);
   --tw-prose-td-borders: var(--color-zinc-200);
 
-  line-height: 1.8;
+  line-height: 1.85;
   letter-spacing: 0.01em;
 }
 
 html.dark .prose-hub {
   --tw-prose-body: var(--color-zinc-300);
   --tw-prose-headings: var(--color-zinc-50);
-  --tw-prose-links: var(--color-zinc-50);
-  --tw-prose-bold: var(--color-zinc-100);
+  --tw-prose-links: var(--color-emerald-400);
+  --tw-prose-bold: var(--color-white);
   --tw-prose-quotes: var(--color-zinc-300);
-  --tw-prose-quote-borders: var(--color-zinc-700);
+  --tw-prose-quote-borders: var(--color-emerald-500);
   --tw-prose-code: var(--color-zinc-100);
-  --tw-prose-pre-bg: var(--color-zinc-900);
-  --tw-prose-th-borders: var(--color-zinc-800);
-  --tw-prose-td-borders: var(--color-zinc-800);
+  --tw-prose-pre-bg: #0d0e12;
+  --tw-prose-th-borders: rgba(255, 255, 255, 0.12);
+  --tw-prose-td-borders: rgba(255, 255, 255, 0.07);
 }
 
 .prose-hub :where(h2, h3, h4) {
-  scroll-margin-top: 5rem;
+  scroll-margin-top: 5.5rem;
   letter-spacing: -0.02em;
+}
+
+.prose-hub :where(h2) {
+  @apply mt-12 mb-4 pb-2 border-b border-zinc-200/70 dark:border-white/[0.07];
 }
 
 .prose-hub :where(p, li) {
@@ -77,11 +204,11 @@ html.dark .prose-hub {
 }
 
 .prose-hub :where(a):not(:where([class~="not-prose"], [class~="not-prose"] *)) {
-  @apply underline decoration-zinc-300 dark:decoration-zinc-700 underline-offset-4 transition-colors hover:decoration-zinc-900 dark:hover:decoration-zinc-100;
+  @apply font-medium underline decoration-emerald-500/40 underline-offset-4 transition-colors hover:decoration-emerald-500;
 }
 
 .prose-hub :where(blockquote) {
-  @apply not-italic border-l-2 pl-4 text-zinc-600 dark:text-zinc-400 bg-zinc-50/70 dark:bg-zinc-900/40 py-1 pr-3 rounded-r-md;
+  @apply not-italic border-l-2 border-emerald-500/80 pl-4 py-2 pr-4 rounded-r-lg bg-zinc-100/70 dark:bg-white/[0.03] text-zinc-700 dark:text-zinc-300;
 }
 
 .prose-hub :where(blockquote p)::before,
@@ -90,21 +217,21 @@ html.dark .prose-hub {
 }
 
 .prose-hub :where(code):not(:where(pre code)) {
-  @apply rounded bg-zinc-100 dark:bg-zinc-800/80 px-1.5 py-0.5 text-[0.86em] font-medium font-mono before:content-none after:content-none border border-zinc-200/70 dark:border-zinc-700/60;
-}
-
-.prose-hub :where(pre) {
-  @apply rounded-xl border border-zinc-200 dark:border-zinc-800 px-4 py-3.5 text-[0.875rem] leading-relaxed overflow-x-auto;
+  @apply rounded-md bg-zinc-200/70 dark:bg-white/[0.08] px-1.5 py-0.5 text-[0.85em] font-medium font-mono before:content-none after:content-none border border-zinc-300/60 dark:border-white/[0.08];
 }
 
 .prose-hub :where(table) {
-  @apply w-full border-collapse text-sm my-6;
+  @apply w-full border-collapse text-sm my-7 overflow-hidden rounded-lg border border-zinc-200/80 dark:border-white/[0.08];
+}
+
+.prose-hub :where(thead) {
+  @apply bg-zinc-100/80 dark:bg-white/[0.04];
 }
 
 .prose-hub :where(thead th) {
-  @apply border-b border-zinc-300 dark:border-zinc-700 pb-2.5 pt-2 text-left font-semibold text-zinc-900 dark:text-zinc-100;
+  @apply border-b border-zinc-200 dark:border-white/[0.08] px-3.5 py-2.5 text-left font-semibold text-zinc-900 dark:text-zinc-100;
 }
 
 .prose-hub :where(tbody td) {
-  @apply border-b border-zinc-200/80 dark:border-zinc-800/80 py-2.5 align-top;
+  @apply border-b border-zinc-200/70 dark:border-white/[0.05] px-3.5 py-2.5 align-top;
 }

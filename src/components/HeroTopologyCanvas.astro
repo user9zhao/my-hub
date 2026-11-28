@@ -1,0 +1,287 @@
+---
+---
+
+<div
+  class="spotlight-card relative overflow-hidden rounded-2xl border border-zinc-200/80 dark:border-white/[0.09] bg-white/80 dark:bg-zinc-900/55 backdrop-blur-xl shadow-lg shadow-zinc-200/40 dark:shadow-black/50"
+  data-spotlight
+>
+  <!-- Top window bar -->
+  <div class="flex items-center justify-between border-b border-zinc-200/70 dark:border-white/[0.07] bg-zinc-100/70 dark:bg-white/[0.025] px-4 py-2.5">
+    <div class="flex items-center gap-2">
+      <div class="flex items-center gap-1.5" aria-hidden="true">
+        <span class="h-2.5 w-2.5 rounded-full bg-zinc-300 dark:bg-zinc-700"></span>
+        <span class="h-2.5 w-2.5 rounded-full bg-zinc-300 dark:bg-zinc-700"></span>
+        <span class="h-2.5 w-2.5 rounded-full bg-zinc-300 dark:bg-zinc-700"></span>
+      </div>
+      <span class="ml-1.5 font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
+        mesh://ai-compute-topology
+      </span>
+    </div>
+
+    <div class="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+      <span class="relative flex h-1.5 w-1.5">
+        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+        <span class="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500"></span>
+      </span>
+      LIVE
+    </div>
+  </div>
+
+  <!-- Interactive Canvas Matrix -->
+  <div class="relative h-[290px] sm:h-[320px] w-full select-none" id="topology-container">
+    <canvas id="topology-canvas" class="block h-full w-full"></canvas>
+    <div
+      id="topology-readout"
+      class="pointer-events-none absolute top-3 left-3 rounded-lg border border-zinc-200/70 dark:border-white/[0.08] bg-white/75 dark:bg-zinc-950/75 backdrop-blur-md px-2.5 py-1.5 font-mono text-[10px] text-zinc-600 dark:text-zinc-400"
+    >
+      node: <span id="topology-active-node" class="text-emerald-600 dark:text-emerald-400 font-semibold">edge-gateway</span>
+      <span class="mx-1.5 opacity-40">|</span>
+      <span id="topology-active-stat">14ms p99</span>
+    </div>
+  </div>
+
+  <!-- Bottom Telemetry Strip -->
+  <div class="grid grid-cols-3 divide-x divide-zinc-200/70 dark:divide-white/[0.07] border-t border-zinc-200/70 dark:border-white/[0.07] bg-zinc-50/70 dark:bg-white/[0.015] font-mono text-[11px]">
+    <div class="px-3.5 py-2.5">
+      <div class="text-[10px] text-zinc-400 dark:text-zinc-500">TOPOLOGY</div>
+      <div class="mt-0.5 font-medium text-zinc-800 dark:text-zinc-200">6 Nodes · Mesh</div>
+    </div>
+    <div class="px-3.5 py-2.5">
+      <div class="text-[10px] text-zinc-400 dark:text-zinc-500">EVAL GATE</div>
+      <div class="mt-0.5 font-medium text-emerald-600 dark:text-emerald-400">99.4% Pass</div>
+    </div>
+    <div class="px-3.5 py-2.5">
+      <div class="text-[10px] text-zinc-400 dark:text-zinc-500">DISPATCH</div>
+      <div class="mt-0.5 font-medium text-zinc-800 dark:text-zinc-200">Edge Static</div>
+    </div>
+  </div>
+</div>
+
+<script is:inline>
+  (() => {
+    let cleanupCurrent = null;
+
+    function initTopology() {
+      if (cleanupCurrent) {
+        cleanupCurrent();
+        cleanupCurrent = null;
+      }
+
+      const canvas = document.getElementById('topology-canvas');
+      const container = document.getElementById('topology-container');
+      const activeNodeEl = document.getElementById('topology-active-node');
+      const activeStatEl = document.getElementById('topology-active-stat');
+      if (!canvas || !container) return;
+
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      let width = 0;
+      let height = 0;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+      let animId = 0;
+      let mouse = { x: -999, y: -999, nx: 0, ny: 0, active: false };
+      let hoveredId = null;
+
+      const baseNodes = [
+        { id: 'edge-gateway', label: 'Ingress Edge', stat: '14ms p99', rx: 0.17, ry: 0.50, color: '#10b981', radius: 7 },
+        { id: 'policy-router', label: 'Router', stat: '0.8ms route', rx: 0.40, ry: 0.27, color: '#6366f1', radius: 6 },
+        { id: 'vector-kv', label: 'Vector KV', stat: '1.2M keys', rx: 0.42, ry: 0.75, color: '#06b6d4', radius: 6 },
+        { id: 'llm-orchestrator', label: 'AI Orchestrator', stat: 'streaming', rx: 0.65, ry: 0.46, color: '#10b981', radius: 8 },
+        { id: 'eval-guard', label: 'Eval Gate', stat: 'schema ok', rx: 0.85, ry: 0.28, color: '#f59e0b', radius: 6 },
+        { id: 'telemetry-sink', label: 'Observability', stat: '0.02% err', rx: 0.84, ry: 0.74, color: '#8b5cf6', radius: 6 },
+      ];
+
+      const edges = [
+        [0, 1],
+        [0, 2],
+        [1, 3],
+        [2, 3],
+        [3, 4],
+        [3, 5],
+        [1, 4],
+        [2, 5],
+      ];
+
+      const packets = edges.map((_edge, i) => ({
+        edgeIndex: i,
+        t: (i * 0.19) % 1,
+        speed: 0.0045 + (i % 3) * 0.0016,
+      }));
+
+      const resize = () => {
+        const rect = container.getBoundingClientRect();
+        width = rect.width;
+        height = rect.height;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.max(1, Math.floor(width * dpr));
+        canvas.height = Math.max(1, Math.floor(height * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      };
+
+      resize();
+      const ro = new ResizeObserver(resize);
+      ro.observe(container);
+
+      const onMove = (e) => {
+        const rect = container.getBoundingClientRect();
+        mouse.x = e.clientX - rect.left;
+        mouse.y = e.clientY - rect.top;
+        mouse.nx = (mouse.x / Math.max(1, width) - 0.5) * 2;
+        mouse.ny = (mouse.y / Math.max(1, height) - 0.5) * 2;
+        mouse.active = true;
+      };
+
+      const onLeave = () => {
+        mouse.active = false;
+        mouse.x = -999;
+        mouse.y = -999;
+        hoveredId = null;
+      };
+
+      container.addEventListener('mousemove', onMove);
+      container.addEventListener('mouseleave', onLeave);
+
+      let tick = 0;
+
+      const render = () => {
+        tick += 0.02;
+        const isDark = document.documentElement.classList.contains('dark');
+        ctx.clearRect(0, 0, width, height);
+
+        // Compute dynamic node positions with subtle breathing + mouse parallax
+        const nodes = baseNodes.map((n, idx) => {
+          const driftX = Math.sin(tick + idx * 1.3) * 3.5;
+          const driftY = Math.cos(tick * 0.9 + idx * 1.7) * 3.5;
+          const parallaxFactor = (idx % 2 === 0 ? 1 : 0.6) * 8;
+          const px = mouse.active ? mouse.nx * parallaxFactor : 0;
+          const py = mouse.active ? mouse.ny * parallaxFactor : 0;
+          return {
+            ...n,
+            index: idx,
+            x: n.rx * width + driftX + px,
+            y: n.ry * height + driftY + py,
+          };
+        });
+
+        // Hit-test hovered node
+        let nextHover = null;
+        if (mouse.active) {
+          let bestDist = 34;
+          for (const node of nodes) {
+            const d = Math.hypot(mouse.x - node.x, mouse.y - node.y);
+            if (d < bestDist) {
+              bestDist = d;
+              nextHover = node;
+            }
+          }
+        }
+        hoveredId = nextHover ? nextHover.id : null;
+        if (nextHover && activeNodeEl && activeStatEl) {
+          activeNodeEl.textContent = nextHover.id;
+          activeStatEl.textContent = nextHover.stat;
+        }
+
+        // Draw subtle radial background glow under center orchestrator
+        const centerNode = nodes[3];
+        const glow = ctx.createRadialGradient(centerNode.x, centerNode.y, 6, centerNode.x, centerNode.y, 130);
+        glow.addColorStop(0, isDark ? 'rgba(16, 185, 129, 0.14)' : 'rgba(16, 185, 129, 0.11)');
+        glow.addColorStop(1, 'rgba(16, 185, 129, 0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, width, height);
+
+        // Draw edges
+        edges.forEach(([aIdx, bIdx]) => {
+          const a = nodes[aIdx];
+          const b = nodes[bIdx];
+          const isHighlighted = hoveredId && (a.id === hoveredId || b.id === hoveredId);
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.strokeStyle = isHighlighted
+            ? 'rgba(16, 185, 129, 0.65)'
+            : isDark
+              ? 'rgba(255, 255, 255, 0.10)'
+              : 'rgba(24, 24, 27, 0.12)';
+          ctx.lineWidth = isHighlighted ? 1.5 : 1;
+          ctx.stroke();
+        });
+
+        // Update and draw flowing packets
+        packets.forEach((p) => {
+          p.t = (p.t + p.speed) % 1;
+          const [aIdx, bIdx] = edges[p.edgeIndex];
+          const a = nodes[aIdx];
+          const b = nodes[bIdx];
+          const x = a.x + (b.x - a.x) * p.t;
+          const y = a.y + (b.y - a.y) * p.t;
+
+          ctx.beginPath();
+          ctx.arc(x, y, 2.2, 0, Math.PI * 2);
+          ctx.fillStyle = b.color;
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.arc(x, y, 5.5, 0, Math.PI * 2);
+          ctx.fillStyle = isDark ? 'rgba(16, 185, 129, 0.18)' : 'rgba(16, 185, 129, 0.15)';
+          ctx.fill();
+        });
+
+        // Draw nodes & labels
+        nodes.forEach((node) => {
+          const isHovered = hoveredId === node.id;
+          const ringR = node.radius + (isHovered ? 9 : 5) + Math.sin(tick * 2 + node.index) * 1.2;
+
+          // Outer ring
+          ctx.beginPath();
+          ctx.arc(node.x, node.y, ringR, 0, Math.PI * 2);
+          ctx.strokeStyle = isHovered
+            ? node.color
+            : isDark
+              ? 'rgba(255, 255, 255, 0.14)'
+              : 'rgba(24, 24, 27, 0.14)';
+          ctx.lineWidth = isHovered ? 1.5 : 1;
+          ctx.stroke();
+
+          // Core circle
+          ctx.beginPath();
+          ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2);
+          ctx.fillStyle = node.color;
+          ctx.fill();
+
+          // Label
+          ctx.font = '500 10.5px "JetBrains Mono", ui-monospace, monospace';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = isHovered
+            ? isDark
+              ? '#ffffff'
+              : '#09090b'
+            : isDark
+              ? 'rgba(228, 228, 231, 0.78)'
+              : 'rgba(39, 39, 42, 0.85)';
+          ctx.fillText(node.label, node.x, node.y + ringR + 13);
+        });
+
+        animId = window.requestAnimationFrame(render);
+      };
+
+      animId = window.requestAnimationFrame(render);
+
+      cleanupCurrent = () => {
+        window.cancelAnimationFrame(animId);
+        ro.disconnect();
+        container.removeEventListener('mousemove', onMove);
+        container.removeEventListener('mouseleave', onLeave);
+      };
+    }
+
+    initTopology();
+    document.addEventListener('astro:page-load', initTopology);
+    document.addEventListener('astro:before-swap', () => {
+      if (cleanupCurrent) {
+        cleanupCurrent();
+        cleanupCurrent = null;
+      }
+    });
+  })();
+</script>

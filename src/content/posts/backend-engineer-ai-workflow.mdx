@@ -4,11 +4,17 @@ description: "从需求澄清、契约定义到自动化回归验证：如何把
 pubDate: 2026-11-29
 tags: ["AI工程", "工程实践"]
 draft: false
+featured: true
 ---
+import Callout from '../../components/Callout.astro';
 
 很多后端工程师刚开始使用 AI 编程工具时，都会经历一个共同的落差期：写 Demo 速度快得惊人，但一旦进入真实业务仓库，生成的代码就开始出现边界遗漏、类型漂移甚至幻觉接口。
 
 问题往往不在模型本身，而在于**我们把原本应该「确定性约束」的工程环节，全部交给了概率生成**。
+
+<Callout type="insight" title="确定性边界优先">
+  在 AI 辅助研发中，TypeScript 严格模式、Zod Schema 与自动化单测不是“额外负担”，而是防止概率模型输出漂移的护栏。
+</Callout>
 
 ## 1. 把 AI 当作流水线中的不可信上游
 
@@ -28,10 +34,14 @@ draft: false
 在将大模型能力接入自己的小工具或 SaaS 后端时，最核心的三件事是**超时控制、结构化输出解析与成本观测**。下面是一个精简的 TypeScript 封装思路：
 
 ```typescript
-interface EvalResult {
-  score: number;
-  reason: string;
-}
+import { z } from 'zod';
+
+const EvalResultSchema = z.object({
+  score: z.number().min(0).max(100),
+  reason: z.string().min(1),
+});
+
+export type EvalResult = z.infer<typeof EvalResultSchema>;
 
 export async function runStructuredCheck(
   prompt: string,
@@ -57,13 +67,18 @@ export async function runStructuredCheck(
       throw new Error(`Upstream HTTP ${res.status}`);
     }
 
-    const data = await res.json();
-    return JSON.parse(data.choices[0].message.content) as EvalResult;
+    const payload = await res.json();
+    const raw = JSON.parse(payload.choices[0].message.content);
+    return EvalResultSchema.parse(raw);
   } finally {
     clearTimeout(timer);
   }
 }
 ```
+
+<Callout type="warning" title="切勿裸奔 JSON.parse">
+  即使开启了 <code>json_object</code> 模式，上游仍可能返回缺少字段或类型不匹配的 JSON。务必在边界处用 Schema 解析器（如 Zod）做二次断言。
+</Callout>
 
 ## 3. 不同场景的模型与工具分工
 

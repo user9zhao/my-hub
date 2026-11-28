@@ -2,21 +2,30 @@
 import { getCollection, render } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import Prose from '../../components/Prose.astro';
+import SpotlightCard from '../../components/SpotlightCard.astro';
 import Icon from '../../components/Icon.astro';
-import { SOCIALS } from '../../config';
-import { estimateReadingTime, formatDateReadable } from '../../utils/posts';
+import { GISCUS, SOCIALS } from '../../config';
+import { formatDateReadable, getContentStats } from '../../utils/posts';
 
 export async function getStaticPaths() {
-  const posts = await getCollection('posts', ({ data }) => !data.draft);
-  return posts.map((post) => ({
+  const posts = (await getCollection('posts', ({ data }) => !data.draft)).sort(
+    (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
+  );
+
+  return posts.map((post, index) => ({
     params: { slug: post.id },
-    props: { post },
+    props: {
+      post,
+      newerPost: index > 0 ? posts[index - 1] : null,
+      olderPost: index < posts.length - 1 ? posts[index + 1] : null,
+    },
   }));
 }
 
-const { post } = Astro.props;
-const { Content } = await render(post);
-const readingMinutes = estimateReadingTime(post.body);
+const { post, newerPost, olderPost } = Astro.props;
+const { Content, headings } = await render(post);
+const { wordCount, readingMinutes } = getContentStats(post.body);
+const tocHeadings = headings.filter((h) => h.depth === 2 || h.depth === 3);
 
 const contactLinks = SOCIALS.filter((s) => s.name === 'X' || s.name === 'Email' || s.name === 'RSS');
 ---
@@ -28,83 +37,308 @@ const contactLinks = SOCIALS.filter((s) => s.name === 'X' || s.name === 'Email' 
   publishedTime={post.data.pubDate}
   tags={post.data.tags}
 >
-  <article class="mx-auto max-w-[68ch]">
-    <div class="mb-8">
-      <a
-        href="/posts"
-        class="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100 transition-colors"
-      >
-        <Icon name="arrow-left" class="w-3.5 h-3.5" />
-        <span>返回文章列表</span>
-      </a>
-    </div>
+  <!-- Top Reading Progress Bar -->
+  <div
+    id="reading-progress"
+    class="pointer-events-none fixed top-0 left-0 z-50 h-[2px] w-0 bg-gradient-to-r from-emerald-400 via-cyan-400 to-indigo-500 transition-[width] duration-75"
+    aria-hidden="true"
+  ></div>
 
-    <header class="pb-8 border-b border-zinc-200/70 dark:border-zinc-800/70">
-      <h1 class="text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50 sm:text-3xl leading-snug">
-        {post.data.title}
-      </h1>
+  <div class="grid grid-cols-1 gap-10 xl:grid-cols-[minmax(0,68ch)_230px] xl:justify-between">
+    <article id="article-body" class="min-w-0 max-w-[68ch]">
+      <div class="mb-7 flex items-center justify-between gap-4">
+        <a
+          href="/posts"
+          class="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors"
+        >
+          <Icon name="arrow-left" class="w-3.5 h-3.5" />
+          <span>返回文章列表</span>
+        </a>
 
-      <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-zinc-500 dark:text-zinc-400">
-        <time datetime={post.data.pubDate.toISOString()} class="font-mono tabular-nums">
-          {formatDateReadable(post.data.pubDate)}
-        </time>
-        <span aria-hidden="true">·</span>
-        <span>预计阅读 {readingMinutes} 分钟</span>
+        <button
+          type="button"
+          id="share-copy-btn"
+          class="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-white/[0.1] bg-white/80 dark:bg-white/[0.04] px-2.5 py-1 text-xs text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white transition-colors cursor-pointer"
+        >
+          <Icon name="copy" class="w-3.5 h-3.5" />
+          <span id="share-copy-label">复制链接</span>
+        </button>
+      </div>
+
+      <header class="pb-8 border-b border-zinc-200/70 dark:border-white/[0.08]">
+        <h1 class="text-2xl font-bold tracking-tight text-zinc-950 dark:text-white sm:text-3xl lg:text-[2rem] leading-snug">
+          {post.data.title}
+        </h1>
+
+        <p class="mt-3 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+          {post.data.description}
+        </p>
+
+        <div class="mt-5 flex flex-wrap items-center gap-x-3.5 gap-y-2 text-xs text-zinc-500 dark:text-zinc-400">
+          <time datetime={post.data.pubDate.toISOString()} class="font-mono tabular-nums">
+            {formatDateReadable(post.data.pubDate)}
+          </time>
+          <span aria-hidden="true">·</span>
+          <span>约 {wordCount.toLocaleString('zh-CN')} 字</span>
+          <span aria-hidden="true">·</span>
+          <span>预计阅读 {readingMinutes} 分钟</span>
+          {
+            post.data.updatedDate && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>更新于 {formatDateReadable(post.data.updatedDate)}</span>
+              </>
+            )
+          }
+        </div>
+
         {
-          post.data.updatedDate && (
-            <>
-              <span aria-hidden="true">·</span>
-              <span>更新于 {formatDateReadable(post.data.updatedDate)}</span>
-            </>
+          post.data.tags.length > 0 && (
+            <div class="mt-4 flex flex-wrap gap-1.5">
+              {post.data.tags.map((tag) => (
+                <a
+                  href={`/posts?tag=${encodeURIComponent(tag)}`}
+                  class="rounded-md bg-zinc-100 dark:bg-white/[0.05] px-2.5 py-0.5 text-xs text-zinc-600 dark:text-zinc-300 border border-zinc-200/70 dark:border-white/[0.08] hover:border-emerald-500/40 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
+                >
+                  #{tag}
+                </a>
+              ))}
+            </div>
           )
         }
+      </header>
+
+      <div class="pt-8">
+        <Prose>
+          <Content />
+        </Prose>
       </div>
 
+      <!-- Prev / Next Navigation Cards -->
       {
-        post.data.tags.length > 0 && (
-          <div class="mt-4 flex flex-wrap gap-1.5">
-            {post.data.tags.map((tag) => (
-              <a
-                href={`/posts?tag=${encodeURIComponent(tag)}`}
-                class="rounded-md bg-zinc-100 dark:bg-zinc-900 px-2 py-0.5 text-xs text-zinc-600 dark:text-zinc-400 border border-zinc-200/60 dark:border-zinc-800/80 hover:text-zinc-950 dark:hover:text-zinc-100 transition-colors"
-              >
-                #{tag}
-              </a>
-            ))}
-          </div>
+        (newerPost || olderPost) && (
+          <nav aria-label="上下篇文章" class="mt-12 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+            {newerPost ? (
+              <SpotlightCard as="a" href={`/posts/${newerPost.id}`} class="group p-4 block">
+                <span class="font-mono text-[10px] uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+                  ← 较新一篇
+                </span>
+                <div class="mt-1.5 text-sm font-semibold text-zinc-900 dark:text-zinc-100 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors line-clamp-1">
+                  {newerPost.data.title}
+                </div>
+              </SpotlightCard>
+            ) : (
+              <div class="hidden sm:block" />
+            )}
+
+            {olderPost && (
+              <SpotlightCard as="a" href={`/posts/${olderPost.id}`} class="group p-4 block sm:text-right">
+                <span class="font-mono text-[10px] uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+                  较早一篇 →
+                </span>
+                <div class="mt-1.5 text-sm font-semibold text-zinc-900 dark:text-zinc-100 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors line-clamp-1">
+                  {olderPost.data.title}
+                </div>
+              </SpotlightCard>
+            )}
+          </nav>
         )
       }
-    </header>
 
-    <div class="pt-8">
-      <Prose>
-        <Content />
-      </Prose>
-    </div>
+      <!-- Contact & Subscription CTA -->
+      <SpotlightCard class="mt-10 p-5 sm:p-6">
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p class="text-sm font-semibold text-zinc-950 dark:text-white">
+              感谢阅读到这里
+            </p>
+            <p class="mt-1 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+              欢迎通过邮件或 X 探讨工程细节，或通过 RSS 订阅后续更新。
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            {
+              contactLinks.map((item) => (
+                <a
+                  href={item.href}
+                  target={item.external ? '_blank' : undefined}
+                  rel={item.external ? 'noopener noreferrer' : undefined}
+                  class="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-white/[0.1] bg-white/80 dark:bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white transition-colors"
+                >
+                  <Icon name={item.name} class="w-3.5 h-3.5" />
+                  <span>{item.label}</span>
+                </a>
+              ))
+            }
+          </div>
+        </div>
+      </SpotlightCard>
 
-    <!-- 文末联系与订阅引导区 -->
-    <aside class="mt-14 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-zinc-900/40 p-5 sm:p-6">
-      <p class="text-sm font-medium text-zinc-900 dark:text-zinc-100">
-        感谢阅读到这里
-      </p>
-      <p class="mt-1.5 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
-        如果你对这篇文章的工程实践或产品思路有不同看法，欢迎直接发邮件或通过 X 与我交流；也可以通过 RSS 订阅后续更新。
-      </p>
-      <div class="mt-4 flex flex-wrap items-center gap-2.5">
+      <!-- Giscus Comment Mount Slot -->
+      <section aria-label="评论区" class="mt-10 rounded-2xl border border-zinc-200/80 dark:border-white/[0.08] bg-white/60 dark:bg-white/[0.02] p-5 sm:p-6">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-600 dark:text-zinc-300">
+            <Icon name="message" class="w-4 h-4 text-emerald-500" />
+            <span>Comments · 讨论区</span>
+          </div>
+          <span class="font-mono text-[10px] text-zinc-400 dark:text-zinc-500">Powered by Giscus</span>
+        </div>
+
         {
-          contactLinks.map((item) => (
-            <a
-              href={item.href}
-              target={item.external ? '_blank' : undefined}
-              rel={item.external ? 'noopener noreferrer' : undefined}
-              class="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-3 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:border-zinc-400 dark:hover:border-zinc-600 hover:text-zinc-950 dark:hover:text-zinc-50 transition-colors"
-            >
-              <Icon name={item.name} class="w-3.5 h-3.5" />
-              <span>{item.label}</span>
-            </a>
-          ))
+          GISCUS.enabled ? (
+            <div class="mt-4">
+              <script
+                is:inline
+                src="https://giscus.app/client.js"
+                data-repo={GISCUS.repo}
+                data-repo-id={GISCUS.repoId}
+                data-category={GISCUS.category}
+                data-category-id={GISCUS.categoryId}
+                data-mapping={GISCUS.mapping}
+                data-strict="0"
+                data-reactions-enabled="1"
+                data-emit-metadata="0"
+                data-input-position="top"
+                data-theme="preferred_color_scheme"
+                data-lang={GISCUS.lang}
+                crossorigin="anonymous"
+                async
+              />
+            </div>
+          ) : (
+            <p class="mt-3 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
+              已预留 Giscus（基于 GitHub Discussions）评论挂载位。在
+              <code class="mx-1 rounded bg-zinc-200/70 dark:bg-white/[0.08] px-1.5 py-0.5 font-mono text-[11px]">
+                src/config.ts
+              </code>
+              填入仓库 ID 并将 <code class="font-mono text-[11px]">GISCUS.enabled</code> 设为 <code class="font-mono text-[11px]">true</code> 即可启用。
+            </p>
+          )
         }
-      </div>
-    </aside>
-  </article>
+      </section>
+    </article>
+
+    <!-- Sticky Right Table of Contents -->
+    {
+      tocHeadings.length > 0 && (
+        <aside class="hidden xl:block">
+          <div class="sticky top-24 rounded-2xl border border-zinc-200/80 dark:border-white/[0.08] bg-white/60 dark:bg-white/[0.02] backdrop-blur-md p-4">
+            <div class="font-mono text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-3">
+              On This Page
+            </div>
+            <nav aria-label="文章目录" id="toc-nav">
+              <ul class="space-y-1.5 text-xs">
+                {tocHeadings.map((h) => (
+                  <li class={h.depth === 3 ? 'pl-3' : ''}>
+                    <a
+                      href={`#${h.slug}`}
+                      data-toc-link={h.slug}
+                      class="block rounded-md px-2 py-1 text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition-colors"
+                    >
+                      {h.text}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          </div>
+        </aside>
+      )
+    }
+  </div>
 </BaseLayout>
+
+<script is:inline>
+  (() => {
+    let cleanupArticle = null;
+
+    const initArticleUX = () => {
+      if (cleanupArticle) {
+        cleanupArticle();
+        cleanupArticle = null;
+      }
+
+      const progressBar = document.getElementById('reading-progress');
+      const article = document.getElementById('article-body');
+      const copyShareBtn = document.getElementById('share-copy-btn');
+      const copyShareLabel = document.getElementById('share-copy-label');
+      const tocLinks = Array.from(document.querySelectorAll('[data-toc-link]'));
+
+      // 1. Reading progress bar
+      const updateProgress = () => {
+        if (!progressBar || !article) return;
+        const rect = article.getBoundingClientRect();
+        const total = Math.max(1, article.offsetHeight - window.innerHeight * 0.65);
+        const passed = Math.max(0, -rect.top);
+        const pct = Math.min(100, Math.max(0, (passed / total) * 100));
+        progressBar.style.width = `${pct.toFixed(1)}%`;
+      };
+
+      window.addEventListener('scroll', updateProgress, { passive: true });
+      updateProgress();
+
+      // 2. Copy link button
+      if (copyShareBtn && copyShareBtn.dataset.bound !== 'true') {
+        copyShareBtn.dataset.bound = 'true';
+        copyShareBtn.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(window.location.href);
+            if (copyShareLabel) copyShareLabel.textContent = '已复制 ✓';
+            setTimeout(() => {
+              if (copyShareLabel) copyShareLabel.textContent = '复制链接';
+            }, 1800);
+          } catch {
+            if (copyShareLabel) copyShareLabel.textContent = '复制失败';
+          }
+        });
+      }
+
+      // 3. Sticky TOC ScrollSpy
+      let tocObserver = null;
+      if (tocLinks.length > 0 && 'IntersectionObserver' in window) {
+        const headingEls = tocLinks
+          .map((link) => document.getElementById(link.getAttribute('data-toc-link') || ''))
+          .filter(Boolean);
+
+        const setActiveToc = (slug) => {
+          tocLinks.forEach((link) => {
+            const active = link.getAttribute('data-toc-link') === slug;
+            link.classList.toggle('bg-emerald-500/10', active);
+            link.classList.toggle('text-emerald-700', active);
+            link.classList.toggle('dark:text-emerald-300', active);
+            link.classList.toggle('font-medium', active);
+            link.classList.toggle('text-zinc-500', !active);
+            link.classList.toggle('dark:text-zinc-400', !active);
+          });
+        };
+
+        tocObserver = new IntersectionObserver(
+          (entries) => {
+            const visible = entries.find((e) => e.isIntersecting);
+            if (visible?.target?.id) {
+              setActiveToc(visible.target.id);
+            }
+          },
+          { rootMargin: '-80px 0px -65% 0px', threshold: 0 }
+        );
+
+        headingEls.forEach((el) => tocObserver.observe(el));
+        if (headingEls[0]?.id) setActiveToc(headingEls[0].id);
+      }
+
+      cleanupArticle = () => {
+        window.removeEventListener('scroll', updateProgress);
+        if (tocObserver) tocObserver.disconnect();
+      };
+    };
+
+    initArticleUX();
+    document.addEventListener('astro:page-load', initArticleUX);
+    document.addEventListener('astro:before-swap', () => {
+      if (cleanupArticle) {
+        cleanupArticle();
+        cleanupArticle = null;
+      }
+    });
+  })();
+</script>

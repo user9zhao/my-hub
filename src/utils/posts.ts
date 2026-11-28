@@ -1,9 +1,13 @@
 /**
- * 计算中英文混排内容的预计阅读时间（分钟）
- * 中文按 ~350 字/分钟，英文按 ~200 词/分钟估算
+ * 统计中英文混排内容的纯文本字数（中文按字、英文按词）及预计阅读时间
  */
-export function estimateReadingTime(rawContent: string = ''): number {
+export function getContentStats(rawContent: string = ''): {
+  wordCount: number;
+  readingMinutes: number;
+} {
   const cleaned = rawContent
+    .replace(/import\s+.*?from\s+['"].*?['"];?/g, ' ')
+    .replace(/<[^>]+>/g, ' ')
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/`[^`]*`/g, ' ')
     .replace(/!\[.*?\]\(.*?\)/g, ' ')
@@ -17,12 +21,14 @@ export function estimateReadingTime(rawContent: string = ''): number {
     .split(/\s+/)
     .filter(Boolean);
 
-  const minutes = cjkMatches.length / 350 + latinWords.length / 200;
-  return Math.max(1, Math.ceil(minutes));
+  const wordCount = cjkMatches.length + latinWords.length;
+  const readingMinutes = Math.max(1, Math.ceil(cjkMatches.length / 350 + latinWords.length / 200));
+
+  return { wordCount, readingMinutes };
 }
 
-export function formatDateISO(date: Date): string {
-  return date.toISOString().slice(0, 10);
+export function estimateReadingTime(rawContent: string = ''): number {
+  return getContentStats(rawContent).readingMinutes;
 }
 
 export function formatDateReadable(date: Date): string {

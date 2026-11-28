@@ -1,94 +1,161 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import SpotlightCard from '../components/SpotlightCard.astro';
 import Icon from '../components/Icon.astro';
-import { PROFILE, SOCIALS } from '../config';
+import { PROFILE, SOCIALS, TIMELINE } from '../config';
+
+const skillGroups = [
+  {
+    title: 'Backend & Distributed Systems',
+    items: ['Go', 'Rust', 'gRPC / HTTP3', 'Event Sourcing', 'Kafka / NATS', 'PostgreSQL / Redis'],
+  },
+  {
+    title: 'AI Engineering & Agents',
+    items: ['LLM Structured Output', 'Prompt Eval Harness', 'Multi-Agent Workflows', 'RAG & Vector KV', 'OpenTelemetry'],
+  },
+  {
+    title: 'Edge & Product Frontend',
+    items: ['Cloudflare Workers / D1', 'TypeScript', 'Astro', 'Tailwind CSS', 'HTML5 Canvas'],
+  },
+];
 ---
 
 <BaseLayout
   title="关于"
-  description={`关于 ${PROFILE.name}：工程背景、擅长领域以及当下正在专注的事情。`}
+  description={`关于 ${PROFILE.name}：工程经历时间轴、技术雷达与当下专注状态。`}
 >
-  <div class="max-w-[68ch]">
-    <header class="pb-8 border-b border-zinc-200/70 dark:border-zinc-800/70">
-      <h1 class="text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50 sm:text-3xl">
-        关于与近况
-      </h1>
-      <p class="mt-2.5 text-sm text-zinc-500 dark:text-zinc-400">
-        {PROFILE.location} · {PROFILE.tagline}
-      </p>
-    </header>
+  <header class="pb-8 border-b border-zinc-200/70 dark:border-white/[0.08]">
+    <div class="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 font-mono text-[11px] text-emerald-700 dark:text-emerald-300">
+      <span>Profile & Now</span>
+    </div>
+    <h1 class="mt-4 text-3xl font-bold tracking-tight text-zinc-950 dark:text-white sm:text-4xl">
+      关于 {PROFILE.name}
+    </h1>
+    <p class="mt-2.5 text-sm text-zinc-600 dark:text-zinc-400">
+      {PROFILE.location} · {PROFILE.tagline}
+    </p>
+  </header>
 
-    <!-- 我是谁 -->
-    <section class="py-10 border-b border-zinc-200/70 dark:border-zinc-800/70">
-      <h2 class="text-lg font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
-        我是谁
+  <div class="grid grid-cols-1 gap-8 pt-10 lg:grid-cols-12">
+    <!-- Left Column: Career & Build Timeline (7 cols) -->
+    <section class="lg:col-span-7">
+      <h2 class="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500 dark:text-zinc-400 mb-6">
+        Career & Build Timeline
       </h2>
-      <div class="mt-4 space-y-4 text-[15px] leading-relaxed text-zinc-700 dark:text-zinc-300">
-        <p>
-          我是 {PROFILE.name}，一名长期深耕后端与分布式架构的软件工程师，目前正在用工程化方法探索 AI 原生应用与独立开发者产品。
-        </p>
-        <p>
-          在过往的工程实践中，我主要负责高可用 API 网关、数据流水线、边缘计算与服务端性能优化；而在工作之外，我更关注如何用尽量轻量的技术栈（例如 Go、TypeScript、Cloudflare 边缘生态与静态化前端）快速交付真正解决小痛点的 MVP。
-        </p>
-      </div>
 
-      <div class="mt-6 flex flex-wrap gap-2">
+      <ol class="relative border-l border-zinc-200 dark:border-white/[0.1] ml-2.5 space-y-8">
         {
-          ['Go / Rust', 'TypeScript', '分布式系统', 'LLM Engineering', 'Cloudflare Edge', '产品设计'].map((skill) => (
-            <span class="rounded-md bg-zinc-100 dark:bg-zinc-900 px-2.5 py-1 font-mono text-xs text-zinc-700 dark:text-zinc-300 border border-zinc-200/70 dark:border-zinc-800/80">
-              {skill}
-            </span>
+          TIMELINE.map((item, idx) => (
+            <li class="pl-6 relative" data-reveal>
+              <span
+                class:list={[
+                  'absolute -left-[5px] top-1.5 h-2.5 w-2.5 rounded-full ring-4 ring-[#fafafa] dark:ring-[#09090b]',
+                  idx === 0 ? 'bg-emerald-500' : 'bg-zinc-400 dark:bg-zinc-600',
+                ]}
+                aria-hidden="true"
+              />
+              <span class="font-mono text-[11px] text-emerald-600 dark:text-emerald-400">
+                {item.period}
+              </span>
+              <h3 class="mt-1 text-base font-semibold text-zinc-950 dark:text-white">
+                {item.role}
+              </h3>
+              <div class="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                {item.org}
+              </div>
+              <p class="mt-2.5 text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">
+                {item.summary}
+              </p>
+              <ul class="mt-2.5 space-y-1.5 text-xs text-zinc-600 dark:text-zinc-400">
+                {item.highlights.map((h) => (
+                  <li class="flex items-start gap-2">
+                    <span class="text-emerald-500 mt-0.5">›</span>
+                    <span>{h}</span>
+                  </li>
+                ))}
+              </ul>
+            </li>
           ))
         }
-      </div>
+      </ol>
     </section>
 
-    <!-- Now（当下正在专注做的事） -->
-    <section class="py-10 border-b border-zinc-200/70 dark:border-zinc-800/70">
-      <div class="flex items-baseline justify-between gap-4">
-        <h2 class="text-lg font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
-          Now · 当下专注
+    <!-- Right Column: Now Panel + Skill Matrix + Collaboration (5 cols) -->
+    <div class="lg:col-span-5 space-y-5">
+      <!-- Now Status Panel -->
+      <SpotlightCard reveal class="p-6">
+        <div class="flex items-center justify-between">
+          <h2 class="font-mono text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+            Now · 当下专注
+          </h2>
+          <span class="font-mono text-[10px] text-zinc-400 dark:text-zinc-500">2026-11</span>
+        </div>
+
+        <ul class="mt-4 space-y-3 text-xs sm:text-[13px] leading-relaxed text-zinc-700 dark:text-zinc-300">
+          <li class="flex items-start gap-2.5">
+            <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"></span>
+            <span>打磨 {PROFILE.currentlyBuilding.name}（进度 {PROFILE.currentlyBuilding.progress}%），完善跨环境 KV/D1 快照对比。</span>
+          </li>
+          <li class="flex items-start gap-2.5">
+            <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"></span>
+            <span>保持每两周输出一篇经过工程验证的 AI 工作流或独立开发复盘文章。</span>
+          </li>
+          <li class="flex items-start gap-2.5">
+            <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"></span>
+            <span>探索零运维边缘计算架构在微型 SaaS 中的商业闭环。</span>
+          </li>
+        </ul>
+      </SpotlightCard>
+
+      <!-- Modular Skill Matrix -->
+      <SpotlightCard reveal class="p-6">
+        <h2 class="font-mono text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-4">
+          Skill Matrix
         </h2>
-        <span class="font-mono text-xs text-zinc-400 dark:text-zinc-500">2026-11 更新</span>
-      </div>
+        <div class="space-y-4">
+          {
+            skillGroups.map((group) => (
+              <div>
+                <div class="text-xs font-medium text-zinc-900 dark:text-zinc-100 mb-2">
+                  {group.title}
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                  {group.items.map((skill) => (
+                    <span class="rounded-md border border-zinc-200/80 dark:border-white/[0.08] bg-zinc-50 dark:bg-white/[0.03] px-2 py-0.5 font-mono text-[11px] text-zinc-600 dark:text-zinc-300">
+                      {skill}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ))
+          }
+        </div>
+      </SpotlightCard>
 
-      <ul class="mt-4 space-y-3 text-[15px] leading-relaxed text-zinc-700 dark:text-zinc-300 list-disc pl-5 marker:text-zinc-400 dark:marker:text-zinc-600">
-        <li>
-          持续打磨自己的个人数字大本营与写作节奏，保持每两周输出一篇经过实践验证的技术或商业复盘。
-        </li>
-        <li>
-          开发并迭代 <a href="/projects" class="underline decoration-zinc-300 dark:decoration-zinc-700 underline-offset-4 hover:decoration-zinc-900 dark:hover:decoration-zinc-100">PromptEval CLI 与 EdgeKV Inspector</a>，聚焦 AI 工程评测与边缘开发者体验。
-        </li>
-        <li>
-          深入研究多 Agent 编排、确定性工作流约束以及零运维边缘架构在独立 SaaS 中的落地模式。
-        </li>
-      </ul>
-    </section>
-
-    <!-- 合作与交流联系方式 -->
-    <section class="pt-10">
-      <h2 class="text-lg font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
-        合作与交流
-      </h2>
-      <p class="mt-3 text-[15px] leading-relaxed text-zinc-600 dark:text-zinc-400">
-        如果你对后端架构咨询、AI 工程化落地或独立产品联合共创感兴趣，欢迎随时通过以下方式联系我：
-      </p>
-
-      <div class="mt-5 flex flex-wrap items-center gap-2.5">
-        {
-          SOCIALS.map((item) => (
-            <a
-              href={item.href}
-              target={item.external ? '_blank' : undefined}
-              rel={item.external ? 'noopener noreferrer' : undefined}
-              class="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-3.5 py-2 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:border-zinc-400 dark:hover:border-zinc-600 hover:text-zinc-950 dark:hover:text-zinc-50 transition-colors"
-            >
-              <Icon name={item.name} class="w-3.5 h-3.5" />
-              <span>{item.label}</span>
-            </a>
-          ))
-        }
-      </div>
-    </section>
+      <!-- Contact CTA -->
+      <SpotlightCard reveal class="p-6">
+        <h2 class="text-sm font-semibold text-zinc-950 dark:text-white">
+          合作与交流
+        </h2>
+        <p class="mt-2 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+          {PROFILE.availability}。欢迎在以下平台与我建立联系：
+        </p>
+        <div class="mt-4 flex flex-wrap gap-2">
+          {
+            SOCIALS.map((item) => (
+              <a
+                href={item.href}
+                target={item.external ? '_blank' : undefined}
+                rel={item.external ? 'noopener noreferrer' : undefined}
+                class="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-white/[0.1] bg-white/80 dark:bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white transition-colors"
+              >
+                <Icon name={item.name} class="w-3.5 h-3.5" />
+                <span>{item.label}</span>
+              </a>
+            ))
+          }
+        </div>
+      </SpotlightCard>
+    </div>
   </div>
 </BaseLayout>

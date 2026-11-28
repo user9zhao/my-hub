@@ -15,15 +15,137 @@ const props = Astro.props;
 ---
 
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="dark">
   <head>
     <BaseHead {...props} />
   </head>
-  <body class="min-h-screen flex flex-col">
+  <body class="relative min-h-screen flex flex-col overflow-x-clip">
+    <!-- Global ambient grid & spotlight backdrop -->
+    <div class="pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden="true">
+      <div class="absolute inset-0 bg-grid-pattern [mask-image:radial-gradient(ellipse_75%_60%_at_50%_0%,#000_45%,transparent_100%)]"></div>
+      <div class="absolute -top-40 left-1/2 -translate-x-1/2 h-[420px] w-[780px] rounded-full bg-emerald-500/[0.07] dark:bg-emerald-500/[0.09] blur-[120px]"></div>
+      <div class="absolute top-32 right-[-12%] h-[340px] w-[420px] rounded-full bg-indigo-500/[0.06] dark:bg-indigo-500/[0.08] blur-[120px]"></div>
+    </div>
+
+    <!-- Subtle SVG Noise Texture -->
+    <svg class="pointer-events-none fixed inset-0 z-50 h-full w-full opacity-[0.018] dark:opacity-[0.03]" aria-hidden="true">
+      <filter id="hub-noise">
+        <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3" stitchTiles="stitch" />
+      </filter>
+      <rect width="100%" height="100%" filter="url(#hub-noise)" />
+    </svg>
+
     <Header />
-    <main class="mx-auto w-full max-w-3xl flex-1 px-5 pt-12 pb-8 sm:px-6 sm:pt-16">
+    <main class="mx-auto w-full max-w-5xl flex-1 px-5 pt-10 pb-8 sm:px-6 sm:pt-14">
       <slot />
     </main>
     <Footer />
+
+    <script is:inline>
+      (() => {
+        const initInteractive = () => {
+          // 1. Mouse-tracking Spotlight Cards
+          document.querySelectorAll('[data-spotlight]').forEach((card) => {
+            if (card.dataset.spotlightBound === 'true') return;
+            card.dataset.spotlightBound = 'true';
+            card.addEventListener('mousemove', (e) => {
+              const rect = card.getBoundingClientRect();
+              card.style.setProperty('--mouse-x', `${e.clientX - rect.left}px`);
+              card.style.setProperty('--mouse-y', `${e.clientY - rect.top}px`);
+            });
+          });
+
+          // 2. Magnetic Hover Buttons
+          document.querySelectorAll('[data-magnetic]').forEach((el) => {
+            if (el.dataset.magneticBound === 'true') return;
+            el.dataset.magneticBound = 'true';
+            el.addEventListener('mousemove', (e) => {
+              const rect = el.getBoundingClientRect();
+              const dx = (e.clientX - (rect.left + rect.width / 2)) * 0.16;
+              const dy = (e.clientY - (rect.top + rect.height / 2)) * 0.16;
+              el.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+            });
+            el.addEventListener('mouseleave', () => {
+              el.style.transform = '';
+            });
+          });
+
+          // 3. Lightweight IntersectionObserver Scroll Reveal
+          const revealEls = Array.from(document.querySelectorAll('[data-reveal]'));
+          if (revealEls.length > 0) {
+            if ('IntersectionObserver' in window) {
+              const io = new IntersectionObserver(
+                (entries) => {
+                  entries.forEach((entry) => {
+                    if (entry.isIntersecting) {
+                      entry.target.setAttribute('data-reveal', 'visible');
+                      io.unobserve(entry.target);
+                    }
+                  });
+                },
+                { threshold: 0.08, rootMargin: '0px 0px -24px 0px' }
+              );
+              revealEls.forEach((el) => io.observe(el));
+            } else {
+              revealEls.forEach((el) => el.setAttribute('data-reveal', 'visible'));
+            }
+          }
+
+          // 4. Enhanced Code Blocks (Language badge + Mac dots + Copy button)
+          document.querySelectorAll('.prose-hub pre.astro-code').forEach((pre) => {
+            if (pre.dataset.enhanced === 'true') return;
+            pre.dataset.enhanced = 'true';
+
+            const lang = (pre.getAttribute('data-language') || 'text').toUpperCase();
+            const wrapper = document.createElement('div');
+            wrapper.className = 'code-window';
+
+            const header = document.createElement('div');
+            header.className = 'code-window-header';
+
+            const left = document.createElement('div');
+            left.className = 'flex items-center gap-2';
+            left.innerHTML = `
+              <span class="flex items-center gap-1.5" aria-hidden="true">
+                <span class="h-2.5 w-2.5 rounded-full bg-red-400/80 dark:bg-red-500/60"></span>
+                <span class="h-2.5 w-2.5 rounded-full bg-amber-400/80 dark:bg-amber-500/60"></span>
+                <span class="h-2.5 w-2.5 rounded-full bg-emerald-400/80 dark:bg-emerald-500/60"></span>
+              </span>
+              <span class="ml-1.5 font-mono text-[11px] font-medium tracking-wider text-zinc-500 dark:text-zinc-400">${lang}</span>
+            `;
+
+            const copyBtn = document.createElement('button');
+            copyBtn.type = 'button';
+            copyBtn.className =
+              'inline-flex items-center gap-1 rounded-md border border-zinc-200/90 dark:border-white/[0.1] bg-white/80 dark:bg-white/[0.04] px-2 py-0.5 font-mono text-[11px] text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white transition-colors cursor-pointer';
+            copyBtn.textContent = '复制';
+
+            copyBtn.addEventListener('click', async () => {
+              try {
+                await navigator.clipboard.writeText(pre.innerText);
+                copyBtn.textContent = '已复制 ✓';
+                copyBtn.classList.add('text-emerald-600', 'dark:text-emerald-400');
+                setTimeout(() => {
+                  copyBtn.textContent = '复制';
+                  copyBtn.classList.remove('text-emerald-600', 'dark:text-emerald-400');
+                }, 1800);
+              } catch {
+                copyBtn.textContent = '复制失败';
+              }
+            });
+
+            header.appendChild(left);
+            header.appendChild(copyBtn);
+
+            pre.parentNode?.insertBefore(wrapper, pre);
+            wrapper.appendChild(header);
+            wrapper.appendChild(pre);
+          });
+        };
+
+        initInteractive();
+        document.addEventListener('astro:page-load', initInteractive);
+      })();
+    </script>
   </body>
 </html>

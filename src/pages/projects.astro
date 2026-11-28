@@ -6,24 +6,136 @@ import ProjectCard from '../components/ProjectCard.astro';
 const projects = (await getCollection('projects')).sort(
   (a, b) => a.data.order - b.data.order
 );
+
+const counts = {
+  all: projects.length,
+  live: projects.filter((p) => p.data.status === 'Live').length,
+  building: projects.filter((p) => p.data.status === 'Building').length,
+  oss: projects.filter((p) => p.data.isOpenSource).length,
+};
 ---
 
 <BaseLayout
-  title="作品"
-  description="独立开发的 AI 小工具、开源 CLI 脚本与轻量 SaaS MVP 合集。"
+  title="作品展厅"
+  description="独立开发的 AI 小工具、开源 CLI 脚本与轻量 SaaS MVP 产品展厅。"
 >
-  <header class="pb-8 border-b border-zinc-200/70 dark:border-zinc-800/70">
-    <h1 class="text-2xl font-bold tracking-tight text-zinc-950 dark:text-zinc-50 sm:text-3xl">
-      作品集
+  <header class="pb-8 border-b border-zinc-200/70 dark:border-white/[0.08]">
+    <div class="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 font-mono text-[11px] text-emerald-700 dark:text-emerald-300">
+      <span>Product Showcase</span>
+    </div>
+    <h1 class="mt-4 text-3xl font-bold tracking-tight text-zinc-950 dark:text-white sm:text-4xl">
+      作品发布展厅
     </h1>
     <p class="mt-2.5 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400 max-w-2xl">
-      用最小可行产品（MVP）解决具体痛点。这里长期挂载我构建的 AI 小工具、开源脚本与子域名应用。
+      坚持以最小可行产品（MVP）验证真实痛点。这里长期展示我构建的 AI 工程工具、开源脚本与边缘应用。
     </p>
+
+    <!-- Status Filter Tabs -->
+    <div id="project-filters" class="mt-6 flex flex-wrap items-center gap-2" role="group" aria-label="筛选作品状态">
+      <button
+        type="button"
+        data-filter="all"
+        aria-pressed="true"
+        class="proj-filter-btn rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-zinc-950"
+      >
+        全部 ({counts.all})
+      </button>
+      <button
+        type="button"
+        data-filter="Live"
+        aria-pressed="false"
+        class="proj-filter-btn rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer border-zinc-200 dark:border-white/[0.1] bg-white/80 dark:bg-white/[0.03] text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white"
+      >
+        已上线 Live ({counts.live})
+      </button>
+      <button
+        type="button"
+        data-filter="Building"
+        aria-pressed="false"
+        class="proj-filter-btn rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer border-zinc-200 dark:border-white/[0.1] bg-white/80 dark:bg-white/[0.03] text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white"
+      >
+        构建中 Building ({counts.building})
+      </button>
+      <button
+        type="button"
+        data-filter="oss"
+        aria-pressed="false"
+        class="proj-filter-btn rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer border-zinc-200 dark:border-white/[0.1] bg-white/80 dark:bg-white/[0.03] text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white"
+      >
+        开源工具 ({counts.oss})
+      </button>
+    </div>
   </header>
 
   <section class="pt-8">
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      {projects.map((project) => <ProjectCard project={project.data} />)}
+    <div id="projects-grid" class="grid grid-cols-1 gap-5 md:grid-cols-2">
+      {
+        projects.map((project) => (
+          <div
+            class="project-item"
+            data-status={project.data.status}
+            data-oss={String(project.data.isOpenSource)}
+          >
+            <ProjectCard project={project.data} />
+          </div>
+        ))
+      }
     </div>
   </section>
 </BaseLayout>
+
+<script is:inline>
+  (() => {
+    const activeClasses = [
+      'border-zinc-900',
+      'bg-zinc-900',
+      'text-white',
+      'dark:border-white',
+      'dark:bg-white',
+      'dark:text-zinc-950',
+    ];
+    const inactiveClasses = [
+      'border-zinc-200',
+      'dark:border-white/[0.1]',
+      'bg-white/80',
+      'dark:bg-white/[0.03]',
+      'text-zinc-600',
+      'dark:text-zinc-400',
+      'hover:text-zinc-950',
+      'dark:hover:text-white',
+    ];
+
+    const initProjectFilter = () => {
+      const buttons = Array.from(document.querySelectorAll('.proj-filter-btn'));
+      const items = Array.from(document.querySelectorAll('.project-item'));
+      if (buttons.length === 0) return;
+
+      buttons.forEach((btn) => {
+        if (btn.dataset.bound === 'true') return;
+        btn.dataset.bound = 'true';
+        btn.addEventListener('click', () => {
+          const filter = btn.getAttribute('data-filter') || 'all';
+
+          items.forEach((item) => {
+            const status = item.getAttribute('data-status');
+            const isOss = item.getAttribute('data-oss') === 'true';
+            const show =
+              filter === 'all' ||
+              (filter === 'oss' ? isOss : status === filter);
+            item.classList.toggle('hidden', !show);
+          });
+
+          buttons.forEach((b) => {
+            const isCurrent = b === btn;
+            b.setAttribute('aria-pressed', String(isCurrent));
+            b.classList.remove(...(isCurrent ? inactiveClasses : activeClasses));
+            b.classList.add(...(isCurrent ? activeClasses : inactiveClasses));
+          });
+        });
+      });
+    };
+
+    initProjectFilter();
+    document.addEventListener('astro:page-load', initProjectFilter);
+  })();
+</script>

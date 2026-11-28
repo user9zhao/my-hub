@@ -1,0 +1,33 @@
+---
+interface Props {
+  as?: 'div' | 'article' | 'a' | 'section';
+  href?: string;
+  target?: string;
+  rel?: string;
+  class?: string;
+  reveal?: boolean;
+}
+
+const {
+  as: Tag = 'div',
+  href,
+  target,
+  rel,
+  class: className = '',
+  reveal = false,
+} = Astro.props;
+---
+
+<Tag
+  href={Tag === 'a' ? href : undefined}
+  target={Tag === 'a' ? target : undefined}
+  rel={Tag === 'a' ? rel : undefined}
+  data-spotlight
+  data-reveal={reveal ? '' : undefined}
+  class:list={[
+    'spotlight-card rounded-2xl border border-zinc-200/80 dark:border-white/[0.08] bg-white/80 dark:bg-zinc-900/45 backdrop-blur-md transition-colors duration-200',
+    className,
+  ]}
+>
+  <slot />
+</Tag>

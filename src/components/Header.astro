@@ -10,18 +10,26 @@ function isActive(href: string): boolean {
 }
 ---
 
-<header class="sticky top-0 z-40 border-b border-zinc-200/70 dark:border-zinc-800/70 bg-white/85 dark:bg-zinc-950/85 backdrop-blur-md">
-  <div class="mx-auto flex h-14 max-w-3xl items-center justify-between px-5 sm:px-6">
+<header class="sticky top-0 z-40 border-b border-zinc-200/70 dark:border-white/[0.07] bg-white/80 dark:bg-[#09090b]/75 backdrop-blur-xl">
+  <div class="mx-auto flex h-14 max-w-5xl items-center justify-between px-5 sm:px-6">
     <a
       href="/"
-      class="inline-flex items-center gap-2 text-sm font-semibold tracking-tight text-zinc-950 dark:text-zinc-50 hover:opacity-80 transition-opacity"
+      class="group inline-flex items-center gap-2.5 text-sm font-semibold tracking-tight text-zinc-950 dark:text-white"
     >
-      <span class="inline-block h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true"></span>
-      <span>{SITE.shortTitle}</span>
+      <span class="relative flex h-2.5 w-2.5" aria-hidden="true">
+        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60"></span>
+        <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+      </span>
+      <span class="group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
+        {SITE.shortTitle}
+      </span>
+      <span class="hidden sm:inline-block rounded-md border border-zinc-200 dark:border-white/[0.09] bg-zinc-100/80 dark:bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] font-normal text-zinc-500 dark:text-zinc-400">
+        hub
+      </span>
     </a>
 
-    <div class="flex items-center gap-4 sm:gap-5">
-      <nav aria-label="主导航" class="flex items-center gap-3.5 sm:gap-5 text-sm">
+    <div class="flex items-center gap-3 sm:gap-5">
+      <nav aria-label="主导航" class="flex items-center gap-1 sm:gap-1.5 text-sm">
         {
           NAV_ITEMS.map((item) => {
             const active = isActive(item.href);
@@ -30,10 +38,10 @@ function isActive(href: string): boolean {
                 href={item.href}
                 aria-current={active ? 'page' : undefined}
                 class:list={[
-                  'transition-colors py-1',
+                  'rounded-lg px-2.5 py-1.5 text-xs sm:text-[13px] transition-colors',
                   active
-                    ? 'font-medium text-zinc-950 dark:text-zinc-50'
-                    : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100',
+                    ? 'font-medium bg-zinc-900/5 dark:bg-white/[0.08] text-zinc-950 dark:text-white'
+                    : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-900/[0.03] dark:hover:bg-white/[0.04]',
                 ]}
               >
                 {item.label}

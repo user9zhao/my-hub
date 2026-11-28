@@ -7,7 +7,7 @@ import Icon from './Icon.astro';
   id="theme-toggle"
   aria-label="切换浅色/深色主题"
   title="切换浅色/深色主题"
-  class="inline-flex h-8 w-8 items-center justify-center rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors cursor-pointer"
+  class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-200/80 dark:border-white/[0.1] bg-white/80 dark:bg-white/[0.04] text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:border-zinc-300 dark:hover:border-white/[0.2] transition-colors cursor-pointer"
 >
   <span class="dark:hidden">
     <Icon name="moon" class="w-4 h-4" />
@@ -19,14 +19,19 @@ import Icon from './Icon.astro';
 
 <script is:inline>
   (() => {
-    const btn = document.getElementById('theme-toggle');
-    if (!btn) return;
-    btn.addEventListener('click', () => {
-      const root = document.documentElement;
-      const nextDark = !root.classList.contains('dark');
-      root.classList.toggle('dark', nextDark);
-      root.style.colorScheme = nextDark ? 'dark' : 'light';
-      localStorage.setItem('theme', nextDark ? 'dark' : 'light');
-    });
+    const bindToggle = () => {
+      const btn = document.getElementById('theme-toggle');
+      if (!btn || btn.dataset.bound === 'true') return;
+      btn.dataset.bound = 'true';
+      btn.addEventListener('click', () => {
+        const root = document.documentElement;
+        const nextDark = !root.classList.contains('dark');
+        root.classList.toggle('dark', nextDark);
+        root.style.colorScheme = nextDark ? 'dark' : 'light';
+        localStorage.setItem('theme', nextDark ? 'dark' : 'light');
+      });
+    };
+    bindToggle();
+    document.addEventListener('astro:page-load', bindToggle);
   })();
 </script>

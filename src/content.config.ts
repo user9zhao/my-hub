@@ -11,6 +11,7 @@ const posts = defineCollection({
     updatedDate: z.coerce.date().optional(),
     tags: z.array(z.string()).default([]),
     draft: z.boolean().default(false),
+    featured: z.boolean().default(false),
   }),
 });
 
@@ -19,12 +20,16 @@ const projects = defineCollection({
   schema: z.object({
     title: z.string(),
     description: z.string(),
+    painPoint: z.string().optional(),
     status: z.enum(['Live', 'Building', 'Idea']),
     tags: z.array(z.string()).default([]),
     url: z.url().optional(),
     repo: z.url().optional(),
+    postSlug: z.string().optional(),
+    isOpenSource: z.boolean().default(false),
     featured: z.boolean().default(false),
     order: z.number().default(100),
+    mockupLabel: z.string().optional(),
   }),
 });
 
