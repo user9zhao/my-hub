@@ -4,34 +4,48 @@ import PptxGenJS from 'pptxgenjs';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
-export interface TranslatedBullet {
-  heading?: string;
-  text: string;
+export interface TextBlock {
+  id: string;
+  zh: string;
+  en: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  xPct: number;
+  yPct: number;
+  wPct: number;
+  hPct: number;
+  bgColor: string;
+  textColor: string;
+  fontSizePx: number;
+  align: 'left' | 'center' | 'right';
+  enabled: boolean;
 }
 
-export interface TranslatedTable {
-  headers: string[];
-  rows: string[][];
-}
-
-export interface TranslatedSlide {
-  pageType: 'cover' | 'feature' | 'spec_table' | 'scene';
-  badge: string;
-  title: string;
-  subtitle: string;
-  bullets: TranslatedBullet[];
-  table: TranslatedTable | null;
-  imageNotes: string[];
+interface RawFragment {
+  str: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  centerY: number;
 }
 
 interface SlideItem {
   pageNum: number;
   width: number;
   height: number;
-  imageDataUrl: string;
+  origCanvas: HTMLCanvasElement;
+  origImageDataUrl: string;
+  cleanImageDataUrl: string;
+  compositeImageDataUrl: string;
+  viewMode: 'translated' | 'original';
+  detectionMode: 'native' | 'vision_fallback';
+  selectedBlockId: string | null;
   status: 'idle' | 'translating' | 'done' | 'error';
   errorMessage?: string;
-  slide: TranslatedSlide | null;
+  blocks: TextBlock[];
 }
 
 const STORAGE_KEYS = {
@@ -42,6 +56,8 @@ const STORAGE_KEYS = {
   customModel: 'pdf_en_custom_model',
 } as const;
 
+const CJK_REGEX = /[\u4e00-\u9fa5]/;
+
 function escapeHtml(str: string): string {
   return str
     .replace(/&/g, '&amp;')
@@ -50,16 +66,352 @@ function escapeHtml(str: string): string {
     .replace(/"/g, '&quot;');
 }
 
-function createEmptySlide(): TranslatedSlide {
-  return {
-    pageType: 'feature',
-    badge: '',
-    title: '',
-    subtitle: '',
-    bullets: [],
-    table: null,
-    imageNotes: [],
+function median(values: number[]): number {
+  if (values.length === 0) return 255;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 0
+    ? Math.round((sorted[mid - 1] + sorted[mid]) / 2)
+    : sorted[mid];
+}
+
+function clamp(val: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, val));
+}
+
+function extractMergedChineseBlocks(
+  items: Array<Record<string, unknown>>,
+  viewport: pdfjsLib.PageViewport
+): TextBlock[] {
+  const fragments: RawFragment[] = [];
+
+  for (const raw of items) {
+    if (typeof raw.str !== 'string' || !raw.str.trim()) continue;
+    const transform = raw.transform as number[] | undefined;
+    if (!Array.isArray(transform) || transform.length < 6) continue;
+
+    const tx = pdfjsLib.Util.transform(viewport.transform, transform);
+    const rawH = typeof raw.height === 'number' ? raw.height * viewport.scale : 0;
+    const rawW = typeof raw.width === 'number' ? raw.width * viewport.scale : 0;
+    const fontHeight = Math.hypot(tx[2], tx[3]) || rawH || 12;
+    const h = Math.max(8, fontHeight * 1.18);
+    const w = Math.max(4, rawW);
+    const x = clamp(tx[4], 0, Math.max(0, viewport.width - 2));
+    const y = clamp(tx[5] - fontHeight * 0.9, 0, Math.max(0, viewport.height - 2));
+
+    fragments.push({
+      str: raw.str,
+      x,
+      y,
+      w: Math.min(w, viewport.width - x),
+      h: Math.min(h, viewport.height - y),
+      centerY: y + h / 2,
+    });
+  }
+
+  // Group fragments into horizontal rows
+  fragments.sort((a, b) => a.centerY - b.centerY || a.x - b.x);
+  const rows: RawFragment[][] = [];
+
+  for (const frag of fragments) {
+    let matchedRow: RawFragment[] | null = null;
+    for (let i = rows.length - 1; i >= 0; i--) {
+      const row = rows[i];
+      const ref = row[0];
+      const avgH = (ref.h + frag.h) / 2;
+      if (Math.abs(frag.centerY - ref.centerY) < avgH * 0.4) {
+        matchedRow = row;
+        break;
+      }
+      if (frag.centerY - ref.centerY > avgH * 1.5) break;
+    }
+    if (matchedRow) {
+      matchedRow.push(frag);
+    } else {
+      rows.push([frag]);
+    }
+  }
+
+  const mergedGroups: Array<{ text: string; x: number; y: number; w: number; h: number }> = [];
+
+  for (const row of rows) {
+    row.sort((a, b) => a.x - b.x);
+    let current = { ...row[0] };
+
+    for (let i = 1; i < row.length; i++) {
+      const next = row[i];
+      const avgH = (current.h + next.h) / 2;
+      const gap = next.x - (current.x + current.w);
+
+      if (gap < avgH * 1.2) {
+        const lastChar = current.str.slice(-1);
+        const firstChar = next.str.slice(0, 1);
+        const needSpace =
+          gap > avgH * 0.22 && !CJK_REGEX.test(lastChar) && !CJK_REGEX.test(firstChar);
+        const nextRight = Math.max(current.x + current.w, next.x + next.w);
+        const nextTop = Math.min(current.y, next.y);
+        const nextBottom = Math.max(current.y + current.h, next.y + next.h);
+
+        current.str = `${current.str}${needSpace ? ' ' : ''}${next.str}`;
+        current.x = Math.min(current.x, next.x);
+        current.y = nextTop;
+        current.w = nextRight - current.x;
+        current.h = nextBottom - nextTop;
+      } else {
+        mergedGroups.push({
+          text: current.str.trim(),
+          x: current.x,
+          y: current.y,
+          w: current.w,
+          h: current.h,
+        });
+        current = { ...next };
+      }
+    }
+
+    mergedGroups.push({
+      text: current.str.trim(),
+      x: current.x,
+      y: current.y,
+      w: current.w,
+      h: current.h,
+    });
+  }
+
+  // Keep only blocks containing Chinese characters
+  const chineseBlocks = mergedGroups.filter((g) => CJK_REGEX.test(g.text));
+
+  return chineseBlocks.map((g, idx) => {
+    const xPct = Number(((g.x / viewport.width) * 100).toFixed(2));
+    const yPct = Number(((g.y / viewport.height) * 100).toFixed(2));
+    const wPct = Number(((g.w / viewport.width) * 100).toFixed(2));
+    const hPct = Number(((g.h / viewport.height) * 100).toFixed(2));
+
+    return {
+      id: `b${idx + 1}`,
+      zh: g.text,
+      en: '',
+      x: g.x,
+      y: g.y,
+      w: g.w,
+      h: g.h,
+      xPct,
+      yPct,
+      wPct,
+      hPct,
+      bgColor: 'rgb(255, 255, 255)',
+      textColor: '#111827',
+      fontSizePx: Math.max(10, Math.round(g.h * 0.72)),
+      align: 'left',
+      enabled: true,
+    };
+  });
+}
+
+function sampleSurroundingBg(
+  imageData: ImageData,
+  bx: number,
+  by: number,
+  bw: number,
+  bh: number
+): { bgColor: string; textColor: string } {
+  const { width, height, data } = imageData;
+  const rs: number[] = [];
+  const gs: number[] = [];
+  const bs: number[] = [];
+
+  const pushPixel = (px: number, py: number) => {
+    const cx = clamp(Math.round(px), 0, width - 1);
+    const cy = clamp(Math.round(py), 0, height - 1);
+    const offset = (cy * width + cx) * 4;
+    rs.push(data[offset]);
+    gs.push(data[offset + 1]);
+    bs.push(data[offset + 2]);
   };
+
+  const stepX = Math.max(1, Math.floor(bw / 18));
+  const stepY = Math.max(1, Math.floor(bh / 10));
+
+  // Sample outer perimeter ring 3px ~ 5px away from the bounding box
+  for (const d of [3, 4, 5]) {
+    for (let x = bx; x <= bx + bw; x += stepX) {
+      pushPixel(x, by - d);
+      pushPixel(x, by + bh + d);
+    }
+    for (let y = by; y <= by + bh; y += stepY) {
+      pushPixel(bx - d, y);
+      pushPixel(bx + bw + d, y);
+    }
+  }
+
+  const r = median(rs);
+  const g = median(gs);
+  const b = median(bs);
+  const luminance = 0.299 * r + 0.587 * g + 0.114 * b;
+
+  return {
+    bgColor: `rgb(${r}, ${g}, ${b})`,
+    textColor: luminance > 152 ? '#111827' : '#FFFFFF',
+  };
+}
+
+function wrapTextLines(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number
+): string[] {
+  const paragraphs = text.split('\n');
+  const lines: string[] = [];
+
+  for (const para of paragraphs) {
+    const words = para.trim().split(/\s+/).filter(Boolean);
+    if (words.length === 0) continue;
+
+    let currentLine = words[0];
+    for (let i = 1; i < words.length; i++) {
+      const candidate = `${currentLine} ${words[i]}`;
+      if (ctx.measureText(candidate).width <= maxWidth) {
+        currentLine = candidate;
+      } else {
+        lines.push(currentLine);
+        currentLine = words[i];
+      }
+    }
+    lines.push(currentLine);
+  }
+
+  return lines.length > 0 ? lines : [text];
+}
+
+function autoFitFontSize(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  boxW: number,
+  boxH: number,
+  isBold: boolean
+): number {
+  const startPx = Math.max(10, Math.round(boxH * 0.72));
+  const minPx = 8;
+  const maxW = Math.max(16, boxW * 1.04);
+  const maxH = Math.max(12, boxH * 1.18);
+
+  for (let size = startPx; size >= minPx; size -= 1) {
+    ctx.font = `${isBold ? 600 : 500} ${size}px Inter, Arial, sans-serif`;
+    const lines = wrapTextLines(ctx, text, maxW);
+    const lineHeight = size * 1.18;
+    const totalH = lines.length * lineHeight;
+    const widest = Math.max(...lines.map((l) => ctx.measureText(l).width), 0);
+    if (totalH <= maxH && widest <= maxW) {
+      return size;
+    }
+  }
+
+  return minPx;
+}
+
+function drawRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + w, y, x + w, y + h, radius);
+  ctx.arcTo(x + w, y + h, x, y + h, radius);
+  ctx.arcTo(x, y + h, x, y, radius);
+  ctx.arcTo(x, y, x + w, y, radius);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function rebuildSlideVisuals(item: SlideItem, recalcFont = false): void {
+  const { width, height, origCanvas } = item;
+  const origCtx = origCanvas.getContext('2d');
+  if (!origCtx) return;
+
+  const origImageData = origCtx.getImageData(0, 0, width, height);
+
+  // 1. Clean erased canvas
+  const cleanCanvas = document.createElement('canvas');
+  cleanCanvas.width = width;
+  cleanCanvas.height = height;
+  const cleanCtx = cleanCanvas.getContext('2d');
+  if (!cleanCtx) return;
+
+  cleanCtx.drawImage(origCanvas, 0, 0);
+
+  for (const block of item.blocks) {
+    const sample = sampleSurroundingBg(origImageData, block.x, block.y, block.w, block.h);
+    block.bgColor = sample.bgColor;
+    block.textColor = sample.textColor;
+
+    if (recalcFont && block.en.trim()) {
+      const isBold = block.h / height > 0.032;
+      block.fontSizePx = autoFitFontSize(cleanCtx, block.en, block.w, block.h, isBold);
+    }
+
+    if (block.enabled) {
+      const pad = 2;
+      const rx = clamp(block.x - pad, 0, width);
+      const ry = clamp(block.y - pad, 0, height);
+      const rw = Math.min(width - rx, block.w + pad * 2);
+      const rh = Math.min(height - ry, block.h + pad * 2);
+      const radius = Math.min(8, Math.max(2, block.h * 0.18));
+
+      cleanCtx.fillStyle = block.bgColor;
+      drawRoundedRect(cleanCtx, rx, ry, rw, rh, radius);
+    }
+  }
+
+  item.cleanImageDataUrl = cleanCanvas.toDataURL('image/jpeg', 0.9);
+
+  // 2. Full composite canvas (for 16:9 print PDF export)
+  const compCanvas = document.createElement('canvas');
+  compCanvas.width = width;
+  compCanvas.height = height;
+  const compCtx = compCanvas.getContext('2d');
+  if (!compCtx) return;
+
+  compCtx.drawImage(cleanCanvas, 0, 0);
+
+  for (const block of item.blocks) {
+    if (!block.enabled || !block.en.trim()) continue;
+    const isBold = block.h / height > 0.032;
+    const fontSize = Math.max(8, block.fontSizePx);
+    compCtx.font = `${isBold ? 600 : 500} ${fontSize}px Inter, Arial, sans-serif`;
+    compCtx.fillStyle = block.textColor;
+    compCtx.textBaseline = 'middle';
+
+    const lines = wrapTextLines(compCtx, block.en, Math.max(16, block.w * 1.06));
+    const lineHeight = fontSize * 1.18;
+    const totalTextH = lines.length * lineHeight;
+    const startY = block.y + block.h / 2 - totalTextH / 2 + lineHeight / 2;
+
+    if (block.align === 'center') {
+      compCtx.textAlign = 'center';
+    } else if (block.align === 'right') {
+      compCtx.textAlign = 'right';
+    } else {
+      compCtx.textAlign = 'left';
+    }
+
+    const drawX =
+      block.align === 'center'
+        ? block.x + block.w / 2
+        : block.align === 'right'
+          ? block.x + block.w
+          : block.x;
+
+    lines.forEach((line, idx) => {
+      compCtx.fillText(line, drawX, startY + idx * lineHeight);
+    });
+  }
+
+  item.compositeImageDataUrl = compCanvas.toDataURL('image/jpeg', 0.92);
 }
 
 export function initPdfTranslator(): void {
@@ -85,10 +437,6 @@ export function initPdfTranslator(): void {
   const workspaceEl = document.getElementById('slides-workspace') as HTMLElement | null;
   const emptyWorkspaceEl = document.getElementById('empty-workspace') as HTMLElement | null;
   const printDeckEl = document.getElementById('print-slides-deck') as HTMLElement | null;
-  const lightboxEl = document.getElementById('image-lightbox') as HTMLElement | null;
-  const lightboxImg = document.getElementById('lightbox-img') as HTMLImageElement | null;
-  const lightboxCaption = document.getElementById('lightbox-caption') as HTMLElement | null;
-  const lightboxClose = document.getElementById('lightbox-close') as HTMLButtonElement | null;
 
   if (!dropzone || !fileInput || !startBtn || !workspaceEl || !exportPptxBtn || !exportPdfBtn) {
     return;
@@ -99,7 +447,6 @@ export function initPdfTranslator(): void {
   let items: SlideItem[] = [];
   let isRunning = false;
 
-  // Restore saved preferences
   if (accessCodeInput) accessCodeInput.value = localStorage.getItem(STORAGE_KEYS.accessCode) ?? '';
   if (domainContextInput) {
     domainContextInput.value =
@@ -111,9 +458,7 @@ export function initPdfTranslator(): void {
   if (customModelInput) customModelInput.value = localStorage.getItem(STORAGE_KEYS.customModel) ?? '';
 
   const bindPersist = (el: HTMLInputElement | null, key: string) => {
-    el?.addEventListener('input', () => {
-      localStorage.setItem(key, el.value);
-    });
+    el?.addEventListener('input', () => localStorage.setItem(key, el.value));
   };
   bindPersist(accessCodeInput, STORAGE_KEYS.accessCode);
   bindPersist(domainContextInput, STORAGE_KEYS.domainContext);
@@ -136,30 +481,11 @@ export function initPdfTranslator(): void {
   };
 
   const syncExportButtons = () => {
-    const hasDone = items.some((it) => it.status === 'done' && it.slide);
+    const hasDone = items.some((it) => it.status === 'done');
     exportPptxBtn.disabled = !hasDone || isRunning;
     exportPdfBtn.disabled = !hasDone || isRunning;
     startBtn.disabled = items.length === 0 || isRunning;
   };
-
-  const openLightbox = (src: string, caption: string) => {
-    if (!lightboxEl || !lightboxImg || !lightboxCaption) return;
-    lightboxImg.src = src;
-    lightboxCaption.textContent = caption;
-    lightboxEl.classList.remove('hidden');
-    lightboxEl.classList.add('flex');
-  };
-
-  const closeLightbox = () => {
-    if (!lightboxEl) return;
-    lightboxEl.classList.add('hidden');
-    lightboxEl.classList.remove('flex');
-  };
-
-  lightboxClose?.addEventListener('click', closeLightbox);
-  lightboxEl?.addEventListener('click', (e) => {
-    if (e.target === lightboxEl) closeLightbox();
-  });
 
   const getRequestConfig = () => ({
     domainContext:
@@ -172,21 +498,32 @@ export function initPdfTranslator(): void {
     },
   });
 
-  async function requestSlideTranslation(item: SlideItem): Promise<TranslatedSlide> {
+  async function requestSlideTranslation(item: SlideItem): Promise<void> {
     const cfg = getRequestConfig();
-    const payload = {
-      imageBase64: item.imageDataUrl,
-      pageNum: item.pageNum,
-      totalPages,
-      domainContext: cfg.domainContext,
-      accessCode: cfg.accessCode,
-      customApi: cfg.customApi.apiKey || cfg.customApi.baseUrl || cfg.customApi.model ? cfg.customApi : undefined,
-    };
+    const textBlocksPayload = item.blocks.map((b) => ({
+      id: b.id,
+      text: b.zh,
+      x: b.xPct,
+      y: b.yPct,
+      w: b.wPct,
+      h: b.hPct,
+    }));
 
     const res = await fetch('/api/translate-slide', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        imageBase64: item.origImageDataUrl,
+        textBlocks: textBlocksPayload,
+        pageNum: item.pageNum,
+        totalPages,
+        domainContext: cfg.domainContext,
+        accessCode: cfg.accessCode,
+        customApi:
+          cfg.customApi.apiKey || cfg.customApi.baseUrl || cfg.customApi.model
+            ? cfg.customApi
+            : undefined,
+      }),
     });
 
     if (!res.ok) {
@@ -196,314 +533,363 @@ export function initPdfTranslator(): void {
         if (errBody.error) msg = errBody.error;
       } catch {
         if (res.status === 404) {
-          msg = '接口 /api/translate-slide 未找到（本地请使用 npx wrangler pages dev dist 或部署到 Cloudflare Pages）';
+          msg = '接口 /api/translate-slide 未找到（本地请用 npx wrangler pages dev dist 或部署到 Cloudflare Pages）';
         }
       }
       throw new Error(msg);
     }
 
-    const data = (await res.json()) as { slide: TranslatedSlide };
-    return data.slide;
+    const data = (await res.json()) as {
+      mode?: 'text_blocks' | 'vision_fallback';
+      translations?: Array<{ id: string; en: string }>;
+      detectedBlocks?: Array<{ id: string; zh: string; en: string; x: number; y: number; w: number; h: number }>;
+    };
+
+    if (data.mode === 'vision_fallback' && Array.isArray(data.detectedBlocks)) {
+      item.detectionMode = 'vision_fallback';
+      item.blocks = data.detectedBlocks.map((db, idx) => {
+        const x = (db.x / 100) * item.width;
+        const y = (db.y / 100) * item.height;
+        const w = (db.w / 100) * item.width;
+        const h = (db.h / 100) * item.height;
+        return {
+          id: db.id || `v${idx + 1}`,
+          zh: db.zh,
+          en: db.en,
+          x,
+          y,
+          w,
+          h,
+          xPct: db.x,
+          yPct: db.y,
+          wPct: db.w,
+          hPct: db.h,
+          bgColor: 'rgb(255, 255, 255)',
+          textColor: '#111827',
+          fontSizePx: Math.max(10, Math.round(h * 0.72)),
+          align: 'left',
+          enabled: true,
+        };
+      });
+    } else if (Array.isArray(data.translations)) {
+      const map = new Map(data.translations.map((t) => [t.id, t.en]));
+      item.blocks.forEach((b) => {
+        const en = map.get(b.id);
+        if (typeof en === 'string' && en.trim()) {
+          b.en = en.trim();
+        }
+      });
+    }
+
+    if (!item.selectedBlockId && item.blocks.length > 0) {
+      item.selectedBlockId = item.blocks[0].id;
+    }
+
+    rebuildSlideVisuals(item, true);
   }
 
   function renderSlideCard(item: SlideItem): HTMLElement {
     const card = document.createElement('article');
     card.dataset.page = String(item.pageNum);
     card.className =
-      'rounded-2xl border border-zinc-200/90 dark:border-white/[0.08] bg-white/95 dark:bg-[#111115]/90 p-5 sm:p-6 shadow-sm shadow-zinc-200/40 dark:shadow-none';
+      'rounded-2xl border border-zinc-200/90 dark:border-white/[0.08] bg-white/95 dark:bg-[#111115]/90 p-4 sm:p-6 shadow-sm shadow-zinc-200/40 dark:shadow-none';
 
     const statusBadge = (() => {
       if (item.status === 'translating') {
-        return '<span class="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-300"><span class="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse"></span>翻译中...</span>';
+        return '<span class="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-300"><span class="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse"></span>原位翻译中...</span>';
       }
       if (item.status === 'done') {
-        return '<span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>已完成 · 可直接编辑</span>';
+        const activeCount = item.blocks.filter((b) => b.enabled).length;
+        return `<span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>已替换 ${activeCount}/${item.blocks.length} 块 · 点击画布文本可直接微调</span>`;
       }
       if (item.status === 'error') {
         return '<span class="inline-flex items-center gap-1.5 rounded-full border border-red-500/30 bg-red-500/10 px-2.5 py-0.5 text-[11px] font-medium text-red-600 dark:text-red-400">识别失败</span>';
       }
-      return '<span class="inline-flex items-center gap-1.5 rounded-full border border-zinc-300/80 dark:border-white/[0.1] bg-zinc-100 dark:bg-white/[0.04] px-2.5 py-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">待翻译</span>';
+      return `<span class="inline-flex items-center gap-1.5 rounded-full border border-zinc-300/80 dark:border-white/[0.1] bg-zinc-100 dark:bg-white/[0.04] px-2.5 py-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">${
+        item.blocks.length > 0 ? `已提取 ${item.blocks.length} 个中文块` : '纯图页（翻译时将启用视觉定位兜底）'
+      }</span>`;
     })();
 
+    const selectedBlock =
+      item.blocks.find((b) => b.id === item.selectedBlockId) ?? item.blocks[0] ?? null;
+
     card.innerHTML = `
+      <!-- Card Header -->
       <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-zinc-200/70 dark:border-white/[0.07]">
-        <div class="flex items-center gap-2.5">
-          <span class="font-mono text-xs font-semibold text-zinc-900 dark:text-white">Slide ${String(item.pageNum).padStart(2, '0')} / ${String(totalPages).padStart(2, '0')}</span>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <span class="font-mono text-xs font-semibold text-zinc-900 dark:text-white">
+            Slide ${String(item.pageNum).padStart(2, '0')} / ${String(totalPages).padStart(2, '0')}
+          </span>
           ${statusBadge}
         </div>
-        <button
-          type="button"
-          data-retry-page="${item.pageNum}"
-          class="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-white/[0.1] bg-white dark:bg-white/[0.04] px-3 py-1 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:border-emerald-500/50 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors cursor-pointer disabled:opacity-40"
-          ${item.status === 'translating' ? 'disabled' : ''}
+
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex rounded-lg border border-zinc-200 dark:border-white/[0.1] bg-zinc-100/80 dark:bg-white/[0.04] p-0.5 text-[11px]">
+            <button
+              type="button"
+              data-view-mode="translated"
+              class="rounded-md px-2.5 py-1 font-medium transition-colors cursor-pointer ${
+                item.viewMode === 'translated'
+                  ? 'bg-white dark:bg-zinc-800 text-zinc-950 dark:text-white shadow-xs'
+                  : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
+              }"
+            >
+              原位英文预览
+            </button>
+            <button
+              type="button"
+              data-view-mode="original"
+              class="rounded-md px-2.5 py-1 font-medium transition-colors cursor-pointer ${
+                item.viewMode === 'original'
+                  ? 'bg-white dark:bg-zinc-800 text-zinc-950 dark:text-white shadow-xs'
+                  : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
+              }"
+            >
+              原图对比
+            </button>
+          </div>
+
+          <button
+            type="button"
+            data-retry-page="${item.pageNum}"
+            class="inline-flex items-center gap-1 rounded-lg border border-zinc-200 dark:border-white/[0.1] bg-white dark:bg-white/[0.04] px-3 py-1.5 text-[11px] font-medium text-zinc-700 dark:text-zinc-300 hover:border-emerald-500/50 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors cursor-pointer disabled:opacity-40"
+            ${item.status === 'translating' ? 'disabled' : ''}
+          >
+            <span>↻ 单页重试</span>
+          </button>
+        </div>
+      </div>
+
+      ${
+        item.status === 'error'
+          ? `
+        <div class="mt-4 rounded-xl border border-red-500/30 bg-red-500/[0.06] px-4 py-3 text-xs text-red-700 dark:text-red-300">
+          <span class="font-semibold">翻译失败：</span>${escapeHtml(item.errorMessage || '未知错误')}
+        </div>
+      `
+          : ''
+      }
+
+      <!-- Full-Width 16:9 In-Place Canvas Stage -->
+      <div class="mt-4">
+        <div
+          class="relative w-full overflow-hidden rounded-xl border border-zinc-200/90 dark:border-white/[0.1] bg-zinc-100 dark:bg-black/40 shadow-inner"
+          style="aspect-ratio: ${item.width} / ${item.height}; container-type: size;"
+          data-stage
         >
-          <span>↻ 单页重试</span>
-        </button>
-      </div>
+          <img
+            src="${item.viewMode === 'original' ? item.origImageDataUrl : item.cleanImageDataUrl || item.origImageDataUrl}"
+            alt="Slide ${item.pageNum}"
+            class="block h-full w-full object-fill select-none pointer-events-none"
+          />
 
-      <div class="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <!-- Left: Original PDF Render -->
-        <div class="lg:col-span-5">
-          <div class="group relative overflow-hidden rounded-xl border border-zinc-200/80 dark:border-white/[0.08] bg-zinc-100 dark:bg-black/40">
-            <img
-              src="${item.imageDataUrl}"
-              alt="第 ${item.pageNum} 页原始画册渲染图"
-              data-zoom-page="${item.pageNum}"
-              class="w-full h-auto object-contain cursor-zoom-in transition-transform duration-200 group-hover:scale-[1.01]"
-            />
-            <span class="pointer-events-none absolute bottom-2 right-2 rounded-md bg-black/65 px-2 py-0.5 font-mono text-[10px] text-white opacity-80">
-              点击放大原图
-            </span>
-          </div>
-        </div>
-
-        <!-- Right: Editable Structured English Result -->
-        <div class="lg:col-span-7" data-editor-slot></div>
-      </div>
-    `;
-
-    const zoomImg = card.querySelector(`[data-zoom-page="${item.pageNum}"]`) as HTMLImageElement | null;
-    zoomImg?.addEventListener('click', () => {
-      openLightbox(item.imageDataUrl, `Slide ${item.pageNum} / ${totalPages} · 原始中文页`);
-    });
-
-    const retryBtn = card.querySelector(`[data-retry-page="${item.pageNum}"]`) as HTMLButtonElement | null;
-    retryBtn?.addEventListener('click', async () => {
-      await translateSingleItem(item);
-    });
-
-    const slot = card.querySelector('[data-editor-slot]') as HTMLElement;
-    renderEditorSlot(slot, item);
-    return card;
-  }
-
-  function renderEditorSlot(slot: HTMLElement, item: SlideItem): void {
-    if (item.status === 'idle') {
-      slot.innerHTML = `
-        <div class="flex h-full min-h-[220px] flex-col items-center justify-center rounded-xl border border-dashed border-zinc-300/80 dark:border-white/[0.1] p-6 text-center text-xs text-zinc-500 dark:text-zinc-400">
-          <p>点击上方「开始翻译」或右上角「单页重试」识别此页英文内容。</p>
-        </div>
-      `;
-      return;
-    }
-
-    if (item.status === 'translating') {
-      slot.innerHTML = `
-        <div class="flex h-full min-h-[220px] flex-col items-center justify-center rounded-xl border border-zinc-200/80 dark:border-white/[0.08] bg-zinc-50/70 dark:bg-white/[0.02] p-6 text-center">
-          <div class="h-6 w-6 animate-spin rounded-full border-2 border-emerald-500 border-t-transparent"></div>
-          <p class="mt-3 text-xs text-zinc-600 dark:text-zinc-300">正在调用视觉大模型识别图文与规格表...</p>
-        </div>
-      `;
-      return;
-    }
-
-    if (item.status === 'error') {
-      slot.innerHTML = `
-        <div class="rounded-xl border border-red-500/30 bg-red-500/[0.06] p-4 text-xs text-red-700 dark:text-red-300">
-          <p class="font-semibold">翻译失败</p>
-          <p class="mt-1 leading-relaxed">${escapeHtml(item.errorMessage || '未知错误')}</p>
-          <p class="mt-2 text-[11px] opacity-80">可检查访问口令或自定义 API 设置后，点击右上角「单页重试」。</p>
-        </div>
-      `;
-      return;
-    }
-
-    const s = item.slide ?? createEmptySlide();
-    item.slide = s;
-
-    slot.innerHTML = `
-      <div class="space-y-4">
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div>
-            <label class="block font-mono text-[10px] uppercase tracking-wider text-zinc-400 mb-1">Page Type</label>
-            <select data-field="pageType" class="w-full rounded-lg border border-zinc-200 dark:border-white/[0.1] bg-zinc-50 dark:bg-white/[0.04] px-2.5 py-1.5 text-xs text-zinc-900 dark:text-zinc-100">
-              <option value="cover" ${s.pageType === 'cover' ? 'selected' : ''}>cover</option>
-              <option value="feature" ${s.pageType === 'feature' ? 'selected' : ''}>feature</option>
-              <option value="spec_table" ${s.pageType === 'spec_table' ? 'selected' : ''}>spec_table</option>
-              <option value="scene" ${s.pageType === 'scene' ? 'selected' : ''}>scene</option>
-            </select>
-          </div>
-          <div class="sm:col-span-2">
-            <label class="block font-mono text-[10px] uppercase tracking-wider text-zinc-400 mb-1">Badge / Corner Label</label>
-            <input type="text" data-field="badge" value="${escapeHtml(s.badge)}" placeholder="Optional badge..." class="w-full rounded-lg border border-zinc-200 dark:border-white/[0.1] bg-zinc-50 dark:bg-white/[0.04] px-2.5 py-1.5 text-xs text-zinc-900 dark:text-zinc-100" />
-          </div>
-        </div>
-
-        <div>
-          <label class="block font-mono text-[10px] uppercase tracking-wider text-zinc-400 mb-1">Main Title (EN)</label>
-          <input type="text" data-field="title" value="${escapeHtml(s.title)}" class="w-full rounded-lg border border-zinc-200 dark:border-white/[0.1] bg-zinc-50 dark:bg-white/[0.04] px-3 py-2 text-sm font-semibold text-zinc-950 dark:text-white" />
-        </div>
-
-        <div>
-          <label class="block font-mono text-[10px] uppercase tracking-wider text-zinc-400 mb-1">Subtitle / Slogan (EN)</label>
-          <textarea rows="2" data-field="subtitle" class="w-full rounded-lg border border-zinc-200 dark:border-white/[0.1] bg-zinc-50 dark:bg-white/[0.04] px-3 py-1.5 text-xs leading-relaxed text-zinc-700 dark:text-zinc-200">${escapeHtml(s.subtitle)}</textarea>
-        </div>
-
-        <div>
-          <div class="flex items-center justify-between mb-1.5">
-            <label class="font-mono text-[10px] uppercase tracking-wider text-zinc-400">Key Selling Points (${s.bullets.length})</label>
-            <button type="button" data-add-bullet class="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer">+ 添加卖点</button>
-          </div>
-          <div class="space-y-2" data-bullets-list>
-            ${s.bullets
-              .map(
-                (b, idx) => `
-              <div class="grid grid-cols-1 gap-1.5 rounded-lg border border-zinc-200/80 dark:border-white/[0.07] bg-zinc-50/70 dark:bg-white/[0.02] p-2.5 sm:grid-cols-12">
-                <input type="text" data-bullet-heading="${idx}" value="${escapeHtml(b.heading || '')}" placeholder="Heading (optional)" class="sm:col-span-4 rounded border border-zinc-200 dark:border-white/[0.08] bg-white dark:bg-black/30 px-2 py-1 text-xs font-medium text-zinc-900 dark:text-zinc-100" />
-                <input type="text" data-bullet-text="${idx}" value="${escapeHtml(b.text)}" placeholder="Selling point description" class="sm:col-span-7 rounded border border-zinc-200 dark:border-white/[0.08] bg-white dark:bg-black/30 px-2 py-1 text-xs text-zinc-700 dark:text-zinc-300" />
-                <button type="button" data-del-bullet="${idx}" class="sm:col-span-1 text-xs text-zinc-400 hover:text-red-500 cursor-pointer" title="删除">✕</button>
-              </div>
-            `
-              )
-              .join('')}
-          </div>
-        </div>
-
-        <div>
-          <div class="flex items-center justify-between mb-1.5">
-            <label class="font-mono text-[10px] uppercase tracking-wider text-zinc-400">Specification Table</label>
-            ${
-              s.table
-                ? '<button type="button" data-add-row class="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer">+ 添加参数行</button>'
-                : '<button type="button" data-init-table class="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer">+ 添加规格表</button>'
-            }
-          </div>
           ${
-            s.table
-              ? `
-            <div class="overflow-x-auto rounded-lg border border-zinc-200 dark:border-white/[0.08]">
-              <table class="w-full border-collapse text-xs">
-                <thead>
-                  <tr class="bg-zinc-100 dark:bg-white/[0.05]">
-                    ${s.table.headers
-                      .map(
-                        (h, cIdx) => `
-                      <th class="border-b border-zinc-200 dark:border-white/[0.08] p-1.5 text-left">
-                        <input type="text" data-th="${cIdx}" value="${escapeHtml(h)}" class="w-full bg-transparent px-1.5 py-0.5 font-semibold text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-emerald-500/40 rounded" />
-                      </th>
-                    `
-                      )
-                      .join('')}
-                  </tr>
-                </thead>
-                <tbody>
-                  ${s.table.rows
-                    .map(
-                      (row, rIdx) => `
-                    <tr class="border-b border-zinc-200/70 dark:border-white/[0.05] last:border-b-0">
-                      ${row
-                        .map(
-                          (cell, cIdx) => `
-                        <td class="p-1.5">
-                          <input type="text" data-td="${rIdx}:${cIdx}" value="${escapeHtml(cell)}" class="w-full bg-transparent px-1.5 py-0.5 text-zinc-700 dark:text-zinc-300 focus:outline-none focus:ring-1 focus:ring-emerald-500/40 rounded" />
-                        </td>
-                      `
-                        )
-                        .join('')}
-                    </tr>
-                  `
-                    )
-                    .join('')}
-                </tbody>
-              </table>
-            </div>
-          `
-              : '<p class="text-[11px] text-zinc-400 dark:text-zinc-500">本页无参数表格</p>'
+            item.viewMode === 'translated'
+              ? item.blocks
+                  .map((block) => {
+                    const isSelected = selectedBlock?.id === block.id;
+                    const fontCqh = ((block.fontSizePx / Math.max(1, item.height)) * 100).toFixed(3);
+                    const isBold = block.h / Math.max(1, item.height) > 0.032;
+                    const alignClass =
+                      block.align === 'center'
+                        ? 'text-center justify-center'
+                        : block.align === 'right'
+                          ? 'text-right justify-end'
+                          : 'text-left justify-start';
+
+                    if (!block.enabled) {
+                      return `
+                        <button
+                          type="button"
+                          data-select-block="${block.id}"
+                          title="已取消替换（点击可恢复）：${escapeHtml(block.zh)}"
+                          style="left:${block.xPct}%;top:${block.yPct}%;width:${block.wPct}%;height:${block.hPct}%;"
+                          class="absolute flex items-center rounded border border-dashed ${
+                            isSelected
+                              ? 'border-amber-400 bg-amber-500/15'
+                              : 'border-amber-400/40 hover:border-amber-400 bg-transparent'
+                          } cursor-pointer transition-colors"
+                        ></button>
+                      `;
+                    }
+
+                    const displayText = block.en || (item.status === 'done' ? block.zh : '');
+
+                    return `
+                      <div
+                        data-select-block="${block.id}"
+                        data-block-box="${block.id}"
+                        role="button"
+                        tabindex="0"
+                        title="${escapeHtml(block.zh)}"
+                        style="left:${block.xPct}%;top:${block.yPct}%;width:${block.wPct}%;min-height:${block.hPct}%;color:${block.textColor};font-size:${fontCqh}cqh;line-height:1.18;"
+                        class="absolute flex items-center ${alignClass} rounded px-[2px] ${
+                          isBold ? 'font-semibold' : 'font-medium'
+                        } cursor-pointer transition-shadow ${
+                          isSelected
+                            ? 'ring-2 ring-emerald-400 ring-offset-1 ring-offset-transparent bg-emerald-500/[0.08]'
+                            : 'hover:ring-1 hover:ring-emerald-400/70'
+                        }"
+                      >
+                        <span class="w-full break-words">${escapeHtml(displayText)}</span>
+                      </div>
+                    `;
+                  })
+                  .join('')
+              : ''
           }
         </div>
-
-        <div>
-          <label class="block font-mono text-[10px] uppercase tracking-wider text-zinc-400 mb-1">Image / Diagram Callouts (一行一条)</label>
-          <textarea rows="2" data-field="imageNotes" placeholder="机身丝印或示意图补充翻译（如有）..." class="w-full rounded-lg border border-zinc-200 dark:border-white/[0.1] bg-zinc-50 dark:bg-white/[0.04] px-3 py-1.5 text-xs text-zinc-700 dark:text-zinc-300">${escapeHtml(s.imageNotes.join('\n'))}</textarea>
-        </div>
       </div>
+
+      <!-- Selected Block Inline Inspector -->
+      ${
+        selectedBlock
+          ? `
+        <div class="mt-4 rounded-xl border border-zinc-200/80 dark:border-white/[0.08] bg-zinc-50/90 dark:bg-white/[0.025] p-3.5 sm:p-4" data-inspector>
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-zinc-200/70 dark:border-white/[0.06]">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                ${escapeHtml(selectedBlock.id)}
+              </span>
+              <span class="truncate text-xs text-zinc-500 dark:text-zinc-400">
+                原文：<strong class="font-medium text-zinc-800 dark:text-zinc-200">${escapeHtml(selectedBlock.zh)}</strong>
+              </span>
+            </div>
+
+            <label class="inline-flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-300 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                data-toggle-skip="${selectedBlock.id}"
+                ${!selectedBlock.enabled ? 'checked' : ''}
+                class="accent-amber-500 rounded"
+              />
+              <span>取消替换此块（保留原图文字）</span>
+            </label>
+          </div>
+
+          <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-12 sm:items-center">
+            <div class="sm:col-span-7">
+              <input
+                type="text"
+                data-edit-en="${selectedBlock.id}"
+                value="${escapeHtml(selectedBlock.en)}"
+                placeholder="输入英文译文（点击右侧按钮可调字号）..."
+                class="w-full rounded-lg border border-zinc-200 dark:border-white/[0.1] bg-white dark:bg-black/40 px-3 py-1.5 text-xs font-medium text-zinc-950 dark:text-white focus:border-emerald-500 focus:outline-none"
+              />
+            </div>
+
+            <div class="sm:col-span-5 flex flex-wrap items-center justify-between sm:justify-end gap-2">
+              <div class="inline-flex items-center rounded-lg border border-zinc-200 dark:border-white/[0.1] bg-white dark:bg-black/30">
+                <button type="button" data-font-delta="-1" class="px-2.5 py-1 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:text-emerald-500 cursor-pointer">A-</button>
+                <span class="px-2 font-mono text-[11px] text-zinc-500 dark:text-zinc-400" data-font-readout>${selectedBlock.fontSizePx}px</span>
+                <button type="button" data-font-delta="1" class="px-2.5 py-1 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:text-emerald-500 cursor-pointer">A+</button>
+              </div>
+
+              <div class="inline-flex rounded-lg border border-zinc-200 dark:border-white/[0.1] bg-white dark:bg-black/30 p-0.5 text-[11px]">
+                <button type="button" data-align="left" class="px-2 py-0.5 rounded ${selectedBlock.align === 'left' ? 'bg-zinc-200 dark:bg-white/15 font-semibold' : ''} cursor-pointer">左</button>
+                <button type="button" data-align="center" class="px-2 py-0.5 rounded ${selectedBlock.align === 'center' ? 'bg-zinc-200 dark:bg-white/15 font-semibold' : ''} cursor-pointer">中</button>
+                <button type="button" data-align="right" class="px-2 py-0.5 rounded ${selectedBlock.align === 'right' ? 'bg-zinc-200 dark:bg-white/15 font-semibold' : ''} cursor-pointer">右</button>
+              </div>
+            </div>
+          </div>
+
+          ${
+            item.blocks.length > 1
+              ? `
+            <div class="mt-3 pt-2.5 border-t border-zinc-200/60 dark:border-white/[0.06] flex flex-wrap items-center gap-1.5">
+              <span class="font-mono text-[10px] text-zinc-400 mr-1">快速切换块：</span>
+              ${item.blocks
+                .map(
+                  (b) => `
+                <button
+                  type="button"
+                  data-select-block="${b.id}"
+                  class="rounded px-1.5 py-0.5 font-mono text-[10px] border transition-colors cursor-pointer ${
+                    b.id === selectedBlock.id
+                      ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold'
+                      : b.enabled
+                        ? 'border-zinc-200 dark:border-white/[0.08] bg-white dark:bg-white/[0.03] text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
+                        : 'border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400 line-through'
+                  }"
+                >
+                  ${escapeHtml(b.id)}
+                </button>
+              `
+                )
+                .join('')}
+            </div>
+          `
+              : ''
+          }
+        </div>
+      `
+          : ''
+      }
     `;
 
-    // Bind two-way input updates
-    const pageTypeEl = slot.querySelector('[data-field="pageType"]') as HTMLSelectElement | null;
-    pageTypeEl?.addEventListener('change', () => {
-      s.pageType = pageTypeEl.value as TranslatedSlide['pageType'];
-    });
-
-    const badgeEl = slot.querySelector('[data-field="badge"]') as HTMLInputElement | null;
-    badgeEl?.addEventListener('input', () => {
-      s.badge = badgeEl.value;
-    });
-
-    const titleEl = slot.querySelector('[data-field="title"]') as HTMLInputElement | null;
-    titleEl?.addEventListener('input', () => {
-      s.title = titleEl.value;
-    });
-
-    const subtitleEl = slot.querySelector('[data-field="subtitle"]') as HTMLTextAreaElement | null;
-    subtitleEl?.addEventListener('input', () => {
-      s.subtitle = subtitleEl.value;
-    });
-
-    const notesEl = slot.querySelector('[data-field="imageNotes"]') as HTMLTextAreaElement | null;
-    notesEl?.addEventListener('input', () => {
-      s.imageNotes = notesEl.value
-        .split('\n')
-        .map((line) => line.trim())
-        .filter(Boolean);
-    });
-
-    slot.querySelectorAll('[data-bullet-heading]').forEach((el) => {
-      const input = el as HTMLInputElement;
-      const idx = Number(input.dataset.bulletHeading);
-      input.addEventListener('input', () => {
-        if (s.bullets[idx]) s.bullets[idx].heading = input.value;
-      });
-    });
-
-    slot.querySelectorAll('[data-bullet-text]').forEach((el) => {
-      const input = el as HTMLInputElement;
-      const idx = Number(input.dataset.bulletText);
-      input.addEventListener('input', () => {
-        if (s.bullets[idx]) s.bullets[idx].text = input.value;
-      });
-    });
-
-    slot.querySelectorAll('[data-del-bullet]').forEach((btn) => {
-      const idx = Number((btn as HTMLElement).dataset.delBullet);
+    // Bind events
+    card.querySelectorAll('[data-view-mode]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        s.bullets.splice(idx, 1);
-        renderEditorSlot(slot, item);
+        item.viewMode = (btn as HTMLElement).dataset.viewMode === 'original' ? 'original' : 'translated';
+        refreshSingleCard(item);
       });
     });
 
-    slot.querySelector('[data-add-bullet]')?.addEventListener('click', () => {
-      s.bullets.push({ heading: '', text: '' });
-      renderEditorSlot(slot, item);
+    card.querySelector(`[data-retry-page="${item.pageNum}"]`)?.addEventListener('click', () => {
+      void translateSingleItem(item);
     });
 
-    slot.querySelector('[data-init-table]')?.addEventListener('click', () => {
-      s.table = { headers: ['Parameter', 'Specification'], rows: [['', '']] };
-      renderEditorSlot(slot, item);
-    });
-
-    slot.querySelector('[data-add-row]')?.addEventListener('click', () => {
-      if (!s.table) return;
-      const cols = Math.max(2, s.table.headers.length);
-      s.table.rows.push(Array(cols).fill(''));
-      renderEditorSlot(slot, item);
-    });
-
-    slot.querySelectorAll('[data-th]').forEach((el) => {
-      const input = el as HTMLInputElement;
-      const cIdx = Number(input.dataset.th);
-      input.addEventListener('input', () => {
-        if (s.table) s.table.headers[cIdx] = input.value;
+    card.querySelectorAll('[data-select-block]').forEach((el) => {
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const blockId = (el as HTMLElement).dataset.selectBlock || null;
+        if (blockId && blockId !== item.selectedBlockId) {
+          item.selectedBlockId = blockId;
+          refreshSingleCard(item);
+        }
       });
     });
 
-    slot.querySelectorAll('[data-td]').forEach((el) => {
-      const input = el as HTMLInputElement;
-      const [rIdx, cIdx] = (input.dataset.td || '0:0').split(':').map(Number);
-      input.addEventListener('input', () => {
-        if (s.table?.rows[rIdx]) s.table.rows[rIdx][cIdx] = input.value;
+    const editInput = card.querySelector('[data-edit-en]') as HTMLInputElement | null;
+    editInput?.addEventListener('input', () => {
+      if (!selectedBlock) return;
+      selectedBlock.en = editInput.value;
+      const overlaySpan = card.querySelector(`[data-block-box="${selectedBlock.id}"] span`);
+      if (overlaySpan) {
+        overlaySpan.textContent = selectedBlock.en || selectedBlock.zh;
+      }
+      rebuildSlideVisuals(item, false);
+    });
+
+    const skipCheckbox = card.querySelector('[data-toggle-skip]') as HTMLInputElement | null;
+    skipCheckbox?.addEventListener('change', () => {
+      if (!selectedBlock) return;
+      selectedBlock.enabled = !skipCheckbox.checked;
+      rebuildSlideVisuals(item, false);
+      refreshSingleCard(item);
+    });
+
+    card.querySelectorAll('[data-font-delta]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!selectedBlock) return;
+        const delta = Number((btn as HTMLElement).dataset.fontDelta) || 0;
+        selectedBlock.fontSizePx = clamp(selectedBlock.fontSizePx + delta, 8, 96);
+        rebuildSlideVisuals(item, false);
+        refreshSingleCard(item);
       });
     });
+
+    card.querySelectorAll('[data-align]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!selectedBlock) return;
+        const align = (btn as HTMLElement).dataset.align as TextBlock['align'];
+        selectedBlock.align = align || 'left';
+        rebuildSlideVisuals(item, false);
+        refreshSingleCard(item);
+      });
+    });
+
+    return card;
   }
 
   function refreshSingleCard(item: SlideItem) {
@@ -523,8 +909,7 @@ export function initPdfTranslator(): void {
     syncExportButtons();
 
     try {
-      const slide = await requestSlideTranslation(item);
-      item.slide = slide;
+      await requestSlideTranslation(item);
       item.status = 'done';
     } catch (err) {
       item.status = 'error';
@@ -536,7 +921,7 @@ export function initPdfTranslator(): void {
   }
 
   async function handlePdfFile(file: File) {
-    if (!file || file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+    if (!file || (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf'))) {
       alert('请上传有效的 .pdf 文件');
       return;
     }
@@ -558,12 +943,12 @@ export function initPdfTranslator(): void {
       fileMetaEl.textContent = `已加载：${file.name}（共 ${totalPages} 页）`;
     }
 
-    updateProgress(0, totalPages, `正在本地渲染画册页面（0 / ${totalPages} 页）...`);
+    updateProgress(0, totalPages, `正在提取原图与文本坐标（0 / ${totalPages} 页）...`);
 
     for (let pageNum = 1; pageNum <= totalPages; pageNum += 1) {
       const page = await pdf.getPage(pageNum);
       const baseViewport = page.getViewport({ scale: 1 });
-      const targetScale = Math.min(2, 1500 / Math.max(1, baseViewport.width));
+      const targetScale = Math.min(2.2, 1600 / Math.max(1, baseViewport.width));
       const viewport = page.getViewport({ scale: targetScale });
 
       const canvas = document.createElement('canvas');
@@ -573,23 +958,39 @@ export function initPdfTranslator(): void {
       if (!ctx) continue;
 
       await page.render({ canvasContext: ctx, viewport, canvas }).promise;
-      const imageDataUrl = canvas.toDataURL('image/jpeg', 0.86);
+      const origImageDataUrl = canvas.toDataURL('image/jpeg', 0.9);
+
+      const textContent = await page.getTextContent();
+      const blocks = extractMergedChineseBlocks(
+        textContent.items as Array<Record<string, unknown>>,
+        viewport
+      );
 
       const slideItem: SlideItem = {
         pageNum,
         width: canvas.width,
         height: canvas.height,
-        imageDataUrl,
+        origCanvas: canvas,
+        origImageDataUrl,
+        cleanImageDataUrl: origImageDataUrl,
+        compositeImageDataUrl: origImageDataUrl,
+        viewMode: 'translated',
+        detectionMode: blocks.length > 0 ? 'native' : 'vision_fallback',
+        selectedBlockId: blocks[0]?.id ?? null,
         status: 'idle',
-        slide: null,
+        blocks,
       };
 
       items.push(slideItem);
       refreshSingleCard(slideItem);
-      updateProgress(pageNum, totalPages, `已完成本地渲染第 ${pageNum} / ${totalPages} 页`);
+      updateProgress(pageNum, totalPages, `已完成解析第 ${pageNum} / ${totalPages} 页`);
     }
 
-    updateProgress(totalPages, totalPages, `本地解析完成：共 ${totalPages} 页，点击「开始翻译」即可生成英文版`);
+    updateProgress(
+      totalPages,
+      totalPages,
+      `本地解析完成：共 ${totalPages} 页，点击「开始翻译」即可执行原位替换`
+    );
     syncExportButtons();
   }
 
@@ -611,10 +1012,10 @@ export function initPdfTranslator(): void {
         const idx = cursor;
         cursor += 1;
         const item = targets[idx];
-        updateProgress(completed, targets.length, `正在解析并翻译第 ${item.pageNum} / ${targets.length} 页...`);
+        updateProgress(completed, targets.length, `正在原位翻译第 ${item.pageNum} / ${targets.length} 页...`);
         await translateSingleItem(item);
         completed += 1;
-        updateProgress(completed, targets.length, `已完成 ${completed} / ${targets.length} 页翻译`);
+        updateProgress(completed, targets.length, `已完成 ${completed} / ${targets.length} 页原位替换`);
       }
     };
 
@@ -626,263 +1027,52 @@ export function initPdfTranslator(): void {
   }
 
   async function exportPptx() {
-    const translated = items.filter((it) => it.status === 'done' && it.slide);
+    const translated = items.filter((it) => it.status === 'done');
     if (translated.length === 0) return;
 
     const pptx = new PptxGenJS();
-    pptx.layout = 'LAYOUT_WIDE'; // 13.333" x 7.5" (16:9)
+    pptx.layout = 'LAYOUT_16x9'; // 10" x 5.625" (405pt height)
     pptx.author = '小赵 · Personal Hub';
-    pptx.subject = `${currentFileName} - English Product Catalog`;
+    pptx.subject = `${currentFileName} - In-Place English Catalog`;
     pptx.title = `${currentFileName} (EN)`;
 
     for (const item of translated) {
-      const s = item.slide!;
+      rebuildSlideVisuals(item, false);
       const slide = pptx.addSlide();
-      slide.background = { color: s.pageType === 'cover' ? '0F172A' : 'FFFFFF' };
 
-      const isDarkSlide = s.pageType === 'cover';
-      const titleColor = isDarkSlide ? 'FFFFFF' : '0F172A';
-      const subColor = isDarkSlide ? 'CBD5E1' : '475569';
-      const accentColor = '10B981';
-
-      const hasRichTable = Boolean(s.table && s.table.rows.length > 0);
-      const isSpecFullWidth = s.pageType === 'spec_table' && hasRichTable && s.bullets.length <= 2;
-
-      if (isSpecFullWidth && s.table) {
-        // Full-width native editable specification table layout
-        if (s.badge) {
-          slide.addText(s.badge.toUpperCase(), {
-            x: 0.6,
-            y: 0.4,
-            w: 12.1,
-            h: 0.3,
-            fontSize: 10,
-            bold: true,
-            color: accentColor,
-            fontFace: 'Arial',
-          });
-        }
-
-        slide.addText(s.title || `Slide ${item.pageNum}`, {
-          x: 0.6,
-          y: 0.7,
-          w: 12.1,
-          h: 0.55,
-          fontSize: 24,
-          bold: true,
-          color: titleColor,
-          fontFace: 'Arial',
-        });
-
-        if (s.subtitle) {
-          slide.addText(s.subtitle, {
-            x: 0.6,
-            y: 1.28,
-            w: 12.1,
-            h: 0.4,
-            fontSize: 12,
-            color: subColor,
-            fontFace: 'Arial',
-          });
-        }
-
-        const tableData: PptxGenJS.TableRow[] = [];
-        if (s.table.headers.length > 0) {
-          tableData.push(
-            s.table.headers.map((h) => ({
-              text: h,
-              options: {
-                bold: true,
-                color: 'FFFFFF',
-                fill: { color: '0F172A' },
-                fontSize: 10,
-              },
-            }))
-          );
-        }
-        s.table.rows.forEach((row, rIdx) => {
-          tableData.push(
-            row.map((cell, cIdx) => ({
-              text: cell,
-              options: {
-                bold: cIdx % 2 === 0,
-                color: '1E293B',
-                fill: { color: rIdx % 2 === 0 ? 'F8FAFC' : 'FFFFFF' },
-                fontSize: 9.5,
-              },
-            }))
-          );
-        });
-
-        slide.addTable(tableData, {
-          x: 0.6,
-          y: 1.8,
-          w: 12.1,
-          border: { pt: 0.5, color: 'CBD5E1' },
-          margin: [4, 6, 4, 6],
-          autoPage: false,
-        });
-
-        if (s.imageNotes.length > 0) {
-          slide.addText(`Notes: ${s.imageNotes.join('  |  ')}`, {
-            x: 0.6,
-            y: 6.9,
-            w: 12.1,
-            h: 0.35,
-            fontSize: 9,
-            color: '64748B',
-            fontFace: 'Arial',
-          });
-        }
-      } else {
-        // Two-column layout: Left original visual reference, Right editable English copy & table
-        const imgAspect = item.width / Math.max(1, item.height);
-        const maxImgW = 5.2;
-        const maxImgH = 5.9;
-        let drawW = maxImgW;
-        let drawH = drawW / imgAspect;
-        if (drawH > maxImgH) {
-          drawH = maxImgH;
-          drawW = drawH * imgAspect;
-        }
-        const imgX = 0.6 + (maxImgW - drawW) / 2;
-        const imgY = 0.8 + (maxImgH - drawH) / 2;
-
-        slide.addImage({
-          data: item.imageDataUrl,
-          x: imgX,
-          y: imgY,
-          w: drawW,
-          h: drawH,
-        });
-
-        let cursorY = 0.65;
-        const rightX = 6.2;
-        const rightW = 6.55;
-
-        if (s.badge) {
-          slide.addText(s.badge.toUpperCase(), {
-            x: rightX,
-            y: cursorY,
-            w: rightW,
-            h: 0.28,
-            fontSize: 10,
-            bold: true,
-            color: accentColor,
-            fontFace: 'Arial',
-          });
-          cursorY += 0.34;
-        }
-
-        slide.addText(s.title || `Slide ${item.pageNum}`, {
-          x: rightX,
-          y: cursorY,
-          w: rightW,
-          h: 0.72,
-          fontSize: s.pageType === 'cover' ? 28 : 22,
-          bold: true,
-          color: titleColor,
-          fontFace: 'Arial',
-          valign: 'top',
-        });
-        cursorY += 0.78;
-
-        if (s.subtitle) {
-          slide.addText(s.subtitle, {
-            x: rightX,
-            y: cursorY,
-            w: rightW,
-            h: 0.58,
-            fontSize: 12.5,
-            color: subColor,
-            fontFace: 'Arial',
-            valign: 'top',
-          });
-          cursorY += 0.66;
-        }
-
-        if (s.bullets.length > 0) {
-          const bulletRows: PptxGenJS.TextProps[] = s.bullets.map((b) => ({
-            text: b.heading ? `${b.heading}: ${b.text}` : b.text,
-            options: {
-              bullet: true,
-              fontSize: 11.5,
-              color: isDarkSlide ? 'E2E8F0' : '334155',
-              paraSpaceAfter: 6,
-            },
-          }));
-          const bulletsHeight = Math.min(2.8, 0.45 * s.bullets.length + 0.3);
-          slide.addText(bulletRows, {
-            x: rightX,
-            y: cursorY,
-            w: rightW,
-            h: bulletsHeight,
-            fontFace: 'Arial',
-            valign: 'top',
-          });
-          cursorY += bulletsHeight + 0.15;
-        }
-
-        if (s.table && s.table.rows.length > 0) {
-          const tableData: PptxGenJS.TableRow[] = [];
-          if (s.table.headers.length > 0) {
-            tableData.push(
-              s.table.headers.map((h) => ({
-                text: h,
-                options: {
-                  bold: true,
-                  color: 'FFFFFF',
-                  fill: { color: '0F172A' },
-                  fontSize: 9,
-                },
-              }))
-            );
-          }
-          s.table.rows.slice(0, 8).forEach((row, rIdx) => {
-            tableData.push(
-              row.map((cell, cIdx) => ({
-                text: cell,
-                options: {
-                  bold: cIdx === 0,
-                  color: '1E293B',
-                  fill: { color: rIdx % 2 === 0 ? 'F8FAFC' : 'FFFFFF' },
-                  fontSize: 8.5,
-                },
-              }))
-            );
-          });
-
-          slide.addTable(tableData, {
-            x: rightX,
-            y: Math.min(cursorY, 4.6),
-            w: rightW,
-            border: { pt: 0.5, color: 'CBD5E1' },
-            margin: [3, 5, 3, 5],
-          });
-        }
-
-        if (s.imageNotes.length > 0) {
-          slide.addText(`Diagram Notes: ${s.imageNotes.join(' · ')}`, {
-            x: rightX,
-            y: 6.75,
-            w: rightW,
-            h: 0.45,
-            fontSize: 9,
-            color: isDarkSlide ? '94A3B8' : '64748B',
-            fontFace: 'Arial',
-          });
-        }
-      }
-
-      slide.addText(`Page ${item.pageNum} / ${totalPages}`, {
-        x: 11.7,
-        y: 7.05,
-        w: 1.1,
-        h: 0.25,
-        fontSize: 8.5,
-        align: 'right',
-        color: isDarkSlide ? '64748B' : '94A3B8',
+      // Full-bleed clean background with Chinese erased
+      slide.addImage({
+        data: item.cleanImageDataUrl,
+        x: 0,
+        y: 0,
+        w: '100%',
+        h: '100%',
       });
+
+      // Overlay native editable English text boxes at exact normalized percentages
+      for (const block of item.blocks) {
+        if (!block.enabled || !block.en.trim()) continue;
+        const fontSizePt = Math.max(
+          6,
+          Math.min(54, Math.round((block.fontSizePx / Math.max(1, item.height)) * 405 * 0.88))
+        );
+        const isBold = block.h / Math.max(1, item.height) > 0.032;
+
+        slide.addText(block.en, {
+          x: `${block.xPct}%`,
+          y: `${block.yPct}%`,
+          w: `${Math.max(block.wPct, 5)}%`,
+          h: `${Math.max(block.hPct, 3)}%`,
+          fontSize: fontSizePt,
+          color: block.textColor.replace('#', ''),
+          align: block.align,
+          valign: 'middle',
+          bold: isBold,
+          fontFace: 'Arial',
+          margin: 0,
+          wrap: true,
+        });
+      }
     }
 
     await pptx.writeFile({ fileName: `${currentFileName}-EN.pptx` });
@@ -890,82 +1080,24 @@ export function initPdfTranslator(): void {
 
   function buildPrintDeckAndPrint() {
     if (!printDeckEl) return;
-    const translated = items.filter((it) => it.status === 'done' && it.slide);
+    const translated = items.filter((it) => it.status === 'done');
     if (translated.length === 0) return;
 
-    printDeckEl.innerHTML = translated
-      .map((item) => {
-        const s = item.slide!;
-        const isCover = s.pageType === 'cover';
-        const hasTable = Boolean(s.table && s.table.rows.length > 0);
-        const isSpec = s.pageType === 'spec_table' && hasTable;
+    translated.forEach((item) => rebuildSlideVisuals(item, false));
 
-        return `
-          <section class="print-slide ${isCover ? 'print-slide-cover' : ''}">
-            <div class="print-slide-inner">
-              ${
-                isSpec && s.table
-                  ? `
-                <div class="print-full">
-                  ${s.badge ? `<div class="print-badge">${escapeHtml(s.badge)}</div>` : ''}
-                  <h2 class="print-title">${escapeHtml(s.title)}</h2>
-                  ${s.subtitle ? `<p class="print-subtitle">${escapeHtml(s.subtitle)}</p>` : ''}
-                  <table class="print-table">
-                    ${
-                      s.table.headers.length > 0
-                        ? `<thead><tr>${s.table.headers.map((h) => `<th>${escapeHtml(h)}</th>`).join('')}</tr></thead>`
-                        : ''
-                    }
-                    <tbody>
-                      ${s.table.rows.map((r) => `<tr>${r.map((c) => `<td>${escapeHtml(c)}</td>`).join('')}</tr>`).join('')}
-                    </tbody>
-                  </table>
-                  ${s.imageNotes.length > 0 ? `<div class="print-notes">Notes: ${escapeHtml(s.imageNotes.join(' · '))}</div>` : ''}
-                </div>
-              `
-                  : `
-                <div class="print-two-col">
-                  <div class="print-img-col">
-                    <img src="${item.imageDataUrl}" alt="Slide ${item.pageNum}" />
-                  </div>
-                  <div class="print-text-col">
-                    ${s.badge ? `<div class="print-badge">${escapeHtml(s.badge)}</div>` : ''}
-                    <h2 class="print-title">${escapeHtml(s.title)}</h2>
-                    ${s.subtitle ? `<p class="print-subtitle">${escapeHtml(s.subtitle)}</p>` : ''}
-                    ${
-                      s.bullets.length > 0
-                        ? `<ul class="print-bullets">${s.bullets
-                            .map(
-                              (b) =>
-                                `<li>${b.heading ? `<strong>${escapeHtml(b.heading)}:</strong> ` : ''}${escapeHtml(b.text)}</li>`
-                            )
-                            .join('')}</ul>`
-                        : ''
-                    }
-                    ${
-                      s.table && s.table.rows.length > 0
-                        ? `<table class="print-table print-table-compact">
-                            ${s.table.headers.length > 0 ? `<thead><tr>${s.table.headers.map((h) => `<th>${escapeHtml(h)}</th>`).join('')}</tr></thead>` : ''}
-                            <tbody>${s.table.rows.map((r) => `<tr>${r.map((c) => `<td>${escapeHtml(c)}</td>`).join('')}</tr>`).join('')}</tbody>
-                          </table>`
-                        : ''
-                    }
-                    ${s.imageNotes.length > 0 ? `<div class="print-notes">Diagram Notes: ${escapeHtml(s.imageNotes.join(' · '))}</div>` : ''}
-                  </div>
-                </div>
-              `
-              }
-              <div class="print-footer">${escapeHtml(currentFileName)} · Slide ${item.pageNum} / ${totalPages}</div>
-            </div>
-          </section>
-        `;
-      })
+    printDeckEl.innerHTML = translated
+      .map(
+        (item) => `
+        <section class="print-slide">
+          <img src="${item.compositeImageDataUrl}" alt="Slide ${item.pageNum}" />
+        </section>
+      `
+      )
       .join('');
 
     window.print();
   }
 
-  // Dropzone events
   dropzone.addEventListener('click', () => fileInput.click());
   dropzone.addEventListener('dragover', (e) => {
     e.preventDefault();
