@@ -23,7 +23,12 @@ const projects = defineCollection({
     painPoint: z.string().optional(),
     status: z.enum(['Live', 'Building', 'Idea']),
     tags: z.array(z.string()).default([]),
-    url: z.url().optional(),
+    url: z
+      .string()
+      .refine((v) => v.startsWith('/') || URL.canParse(v), {
+        message: 'Must be a relative path or valid URL',
+      })
+      .optional(),
     repo: z.url().optional(),
     postSlug: z.string().optional(),
     isOpenSource: z.boolean().default(false),

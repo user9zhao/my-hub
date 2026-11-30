@@ -41,6 +41,7 @@ const statusStyles: Record<ProjectItem['status'], { badge: string; dot: string; 
 };
 
 const style = statusStyles[project.status];
+const isExternalUrl = Boolean(project.url && /^https?:\/\//i.test(project.url));
 ---
 
 <SpotlightCard as="article" reveal class="flex flex-col justify-between overflow-hidden p-5 sm:p-6">
@@ -123,12 +124,12 @@ const style = statusStyles[project.status];
         project.url && (
           <a
             href={project.url}
-            target="_blank"
-            rel="noopener noreferrer"
+            target={isExternalUrl ? '_blank' : undefined}
+            rel={isExternalUrl ? 'noopener noreferrer' : undefined}
             class="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 dark:bg-white px-3 py-1.5 text-xs font-medium text-white dark:text-zinc-950 hover:opacity-90 transition-opacity"
           >
             <span>在线体验</span>
-            <Icon name="arrow-up-right" class="w-3.5 h-3.5" />
+            <Icon name={isExternalUrl ? 'arrow-up-right' : 'arrow-right'} class="w-3.5 h-3.5" />
           </a>
         )
       }

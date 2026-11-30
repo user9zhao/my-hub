@@ -17,7 +17,7 @@ function isActive(href: string): boolean {
 
 <header
   class:list={[
-    'z-50 border-b transition-all duration-500',
+    'z-50 border-b transition-all duration-500 print:hidden',
     hasCover
       ? 'site-header-cover fixed top-0 inset-x-0 border-zinc-200/70 dark:border-white/[0.08] bg-white/85 dark:bg-[#09090b]/80 backdrop-blur-md'
       : 'sticky top-0 border-zinc-200/70 dark:border-white/[0.08] bg-white/85 dark:bg-[#09090b]/80 backdrop-blur-md',

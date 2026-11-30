@@ -9,6 +9,6 @@ repo: "https://github.com/user9zhao/edge-kv-inspector"
 postSlug: "day-1-personal-hub"
 isOpenSource: false
 featured: true
-order: 2
+order: 3
 mockupLabel: "edge://kv-inspector"
 ---

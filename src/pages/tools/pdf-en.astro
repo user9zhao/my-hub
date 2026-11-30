@@ -1,0 +1,401 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import SpotlightCard from '../../components/SpotlightCard.astro';
+import Icon from '../../components/Icon.astro';
+---
+
+<BaseLayout
+  title="PDF 画册智翻英文工具"
+  description="浏览器本地解析 PDF、多模态视觉识别中文排版与规格表并一键导出可编辑英文 PPTX 与 PDF。"
+>
+  <div id="pdf-en-app" class="space-y-8 print:hidden">
+    <!-- Page Header -->
+    <header class="pb-6 border-b border-zinc-200/70 dark:border-white/[0.08]">
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <div class="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 font-mono text-[11px] text-emerald-700 dark:text-emerald-300">
+            <span class="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span>
+            <span>Tool MVP · /tools/pdf-en</span>
+          </div>
+          <h1 class="mt-4 text-2xl font-bold tracking-tight text-zinc-950 dark:text-white sm:text-3xl">
+            PDF 画册智翻英文工具（MVP）
+          </h1>
+          <p class="mt-2 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400 max-w-2xl">
+            专为产品画册与 PPT 型 PDF 设计：浏览器本地渲染页面、视觉大模型整页识图翻译并保留密集规格参数表，支持内联修改后一键导出可编辑英文 <code class="font-mono text-xs">.pptx</code> 与横向 PDF。
+          </p>
+        </div>
+
+        <a
+          href="/projects"
+          class="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 dark:border-white/[0.1] bg-white/80 dark:bg-white/[0.04] px-3.5 py-2 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white transition-colors"
+        >
+          <Icon name="arrow-left" class="w-3.5 h-3.5" />
+          <span>返回作品展厅</span>
+        </a>
+      </div>
+    </header>
+
+    <!-- Top Control Panel -->
+    <SpotlightCard class="p-5 sm:p-6">
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <!-- Dropzone -->
+        <div class="lg:col-span-6">
+          <div
+            id="pdf-dropzone"
+            role="button"
+            tabindex="0"
+            class="flex h-full min-h-[168px] flex-col items-center justify-center rounded-xl border-2 border-dashed border-zinc-300 dark:border-white/[0.14] bg-zinc-50/70 dark:bg-white/[0.02] p-6 text-center transition-colors hover:border-emerald-500/60 cursor-pointer"
+          >
+            <input id="pdf-file-input" type="file" accept="application/pdf,.pdf" class="hidden" />
+            <div class="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+              <Icon name="layers" class="w-5 h-5" />
+            </div>
+            <p class="mt-3 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+              拖拽产品画册 PDF 到这里，或点击选择文件
+            </p>
+            <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+              PDF 仅在你的浏览器本地渲染为图片，不上传原始文件
+            </p>
+            <p id="pdf-file-meta" class="hidden mt-3 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 font-mono text-[11px] text-emerald-700 dark:text-emerald-300"></p>
+          </div>
+        </div>
+
+        <!-- Settings & Actions -->
+        <div class="lg:col-span-6 flex flex-col justify-between space-y-4">
+          <div class="space-y-3">
+            <div>
+              <label for="access-code-input" class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
+                访问口令（可选，若服务端配置了 ACCESS_CODE）
+              </label>
+              <input
+                id="access-code-input"
+                type="password"
+                placeholder="输入口令（自动记忆在本地浏览器）..."
+                class="w-full rounded-xl border border-zinc-200 dark:border-white/[0.1] bg-white dark:bg-white/[0.03] px-3 py-2 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:border-emerald-500/60 focus:outline-none"
+              />
+            </div>
+
+            <!-- Scope Switch -->
+            <div class="flex flex-wrap items-center gap-4 pt-1 text-xs text-zinc-700 dark:text-zinc-300">
+              <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                <input type="radio" name="translate-scope" value="preview3" checked class="accent-emerald-500" />
+                <span>仅翻译前 3 页试看</span>
+              </label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                <input type="radio" name="translate-scope" value="all" class="accent-emerald-500" />
+                <span>翻译全部页面</span>
+              </label>
+            </div>
+
+            <!-- Collapsible Advanced Settings -->
+            <details class="rounded-xl border border-zinc-200/80 dark:border-white/[0.08] bg-zinc-50/70 dark:bg-white/[0.02] px-3.5 py-2.5 text-xs">
+              <summary class="cursor-pointer font-medium text-zinc-700 dark:text-zinc-300 select-none">
+                高级设置（行业语境 / 自定义视觉模型 API）
+              </summary>
+              <div class="mt-3 space-y-2.5 pt-2 border-t border-zinc-200/70 dark:border-white/[0.06]">
+                <div>
+                  <label for="domain-context-input" class="block font-mono text-[10px] text-zinc-500 mb-1">
+                    行业背景词（Domain Context）
+                  </label>
+                  <input
+                    id="domain-context-input"
+                    type="text"
+                    value="Shared E-Bike / Hardware Product Specification"
+                    class="w-full rounded-lg border border-zinc-200 dark:border-white/[0.1] bg-white dark:bg-black/30 px-2.5 py-1.5 text-xs text-zinc-900 dark:text-zinc-100"
+                  />
+                </div>
+                <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <div>
+                    <label for="custom-base-url" class="block font-mono text-[10px] text-zinc-500 mb-1">
+                      Custom BaseURL（可选）
+                    </label>
+                    <input
+                      id="custom-base-url"
+                      type="url"
+                      placeholder="https://dashscope.aliyuncs.com/compatible-mode/v1"
+                      class="w-full rounded-lg border border-zinc-200 dark:border-white/[0.1] bg-white dark:bg-black/30 px-2.5 py-1.5 text-xs text-zinc-900 dark:text-zinc-100"
+                    />
+                  </div>
+                  <div>
+                    <label for="custom-model" class="block font-mono text-[10px] text-zinc-500 mb-1">
+                      Custom Model（可选）
+                    </label>
+                    <input
+                      id="custom-model"
+                      type="text"
+                      placeholder="qwen-vl-plus"
+                      class="w-full rounded-lg border border-zinc-200 dark:border-white/[0.1] bg-white dark:bg-black/30 px-2.5 py-1.5 text-xs text-zinc-900 dark:text-zinc-100"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label for="custom-api-key" class="block font-mono text-[10px] text-zinc-500 mb-1">
+                    Custom API Key（可选，填写后可跳过口令校验）
+                  </label>
+                  <input
+                    id="custom-api-key"
+                    type="password"
+                    placeholder="sk-..."
+                    class="w-full rounded-lg border border-zinc-200 dark:border-white/[0.1] bg-white dark:bg-black/30 px-2.5 py-1.5 text-xs text-zinc-900 dark:text-zinc-100"
+                  />
+                </div>
+              </div>
+            </details>
+          </div>
+
+          <!-- Primary Action & Export Buttons -->
+          <div class="flex flex-wrap items-center gap-2.5 pt-1">
+            <button
+              type="button"
+              id="start-translate-btn"
+              disabled
+              class="inline-flex items-center gap-2 rounded-xl bg-zinc-950 dark:bg-white px-4 py-2.5 text-xs font-semibold text-white dark:text-zinc-950 hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <Icon name="sparkles" class="w-4 h-4 text-emerald-400 dark:text-emerald-600" />
+              <span>开始翻译</span>
+            </button>
+
+            <button
+              type="button"
+              id="export-pptx-btn"
+              disabled
+              class="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/15 px-3.5 py-2.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <span>导出可编辑英文 PPTX</span>
+            </button>
+
+            <button
+              type="button"
+              id="export-pdf-btn"
+              disabled
+              class="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 dark:border-white/[0.12] bg-white dark:bg-white/[0.04] px-3.5 py-2.5 text-xs font-medium text-zinc-800 dark:text-zinc-200 hover:border-zinc-400 dark:hover:border-white/[0.25] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <span>导出干净英文 PDF</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Progress Bar -->
+      <div id="translate-progress-wrap" class="hidden mt-5 pt-4 border-t border-zinc-200/70 dark:border-white/[0.07]">
+        <div class="flex items-center justify-between text-xs mb-2">
+          <span id="translate-progress-text" class="text-zinc-700 dark:text-zinc-300 font-medium">准备中...</span>
+          <span id="translate-progress-pct" class="font-mono text-emerald-600 dark:text-emerald-400">0%</span>
+        </div>
+        <div class="h-2 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-white/[0.08]">
+          <div id="translate-progress-bar" class="h-full w-0 rounded-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-all duration-300"></div>
+        </div>
+      </div>
+    </SpotlightCard>
+
+    <!-- Workspace Empty Placeholder -->
+    <div
+      id="empty-workspace"
+      class="rounded-2xl border border-dashed border-zinc-300/80 dark:border-white/[0.1] p-10 text-center text-xs leading-relaxed text-zinc-500 dark:text-zinc-400"
+    >
+      上传产品画册 PDF 后，此处将展示逐页「左侧中文原图 + 右侧可编辑英文结构化结果」双栏对照卡片。
+    </div>
+
+    <!-- Slides Dual-Column Workspace -->
+    <section id="slides-workspace" class="space-y-6" aria-label="逐页翻译对照工作区"></section>
+  </div>
+
+  <!-- Lightbox Modal for Original Image Zoom -->
+  <div
+    id="image-lightbox"
+    class="hidden fixed inset-0 z-50 items-center justify-center bg-black/85 p-4 backdrop-blur-sm print:hidden"
+    role="dialog"
+    aria-modal="true"
+  >
+    <div class="relative max-h-[92vh] max-w-5xl w-full flex flex-col items-center">
+      <div class="mb-3 flex w-full items-center justify-between text-xs text-white/80">
+        <span id="lightbox-caption" class="font-mono"></span>
+        <button
+          type="button"
+          id="lightbox-close"
+          class="rounded-lg border border-white/20 bg-white/10 px-3 py-1 hover:bg-white/20 cursor-pointer"
+        >
+          关闭 ESC
+        </button>
+      </div>
+      <img id="lightbox-img" src="" alt="原图预览" class="max-h-[82vh] w-auto rounded-xl object-contain shadow-2xl" />
+    </div>
+  </div>
+
+  <!-- Print-only 16:9 English Deck -->
+  <div id="print-slides-deck" class="hidden print:block"></div>
+</BaseLayout>
+
+<script>
+  import { initPdfTranslator } from '../../scripts/pdfEnTranslator';
+
+  initPdfTranslator();
+  document.addEventListener('astro:page-load', initPdfTranslator);
+</script>
+
+<style is:global>
+  @media print {
+    @page {
+      size: 13.333in 7.5in;
+      margin: 0;
+    }
+
+    html,
+    body {
+      background: #ffffff !important;
+      color: #0f172a !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    main {
+      max-width: none !important;
+      width: 100% !important;
+      margin: 0 !important;
+      padding: 0 !important;
+    }
+
+    .print-slide {
+      width: 13.333in;
+      height: 7.5in;
+      padding: 0.55in 0.6in;
+      box-sizing: border-box;
+      background: #ffffff;
+      color: #0f172a;
+      break-after: page;
+      page-break-after: always;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .print-slide:last-child {
+      break-after: auto;
+      page-break-after: auto;
+    }
+
+    .print-slide-cover {
+      background: #0f172a;
+      color: #ffffff;
+    }
+
+    .print-slide-inner {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .print-two-col {
+      display: grid;
+      grid-template-columns: 5.1in 1fr;
+      gap: 0.45in;
+      height: 5.95in;
+      align-items: center;
+    }
+
+    .print-img-col {
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+    }
+
+    .print-slide-cover .print-img-col {
+      background: #1e293b;
+      border-color: #334155;
+    }
+
+    .print-img-col img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+
+    .print-badge {
+      display: inline-block;
+      font-size: 10pt;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #10b981;
+      margin-bottom: 8pt;
+    }
+
+    .print-title {
+      font-size: 22pt;
+      font-weight: 700;
+      line-height: 1.2;
+      margin: 0 0 8pt 0;
+    }
+
+    .print-subtitle {
+      font-size: 12pt;
+      line-height: 1.5;
+      color: #475569;
+      margin: 0 0 12pt 0;
+    }
+
+    .print-slide-cover .print-subtitle {
+      color: #cbd5e1;
+    }
+
+    .print-bullets {
+      margin: 0 0 12pt 0;
+      padding-left: 16pt;
+      font-size: 11pt;
+      line-height: 1.55;
+    }
+
+    .print-bullets li {
+      margin-bottom: 5pt;
+    }
+
+    .print-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 9.5pt;
+      margin-top: 6pt;
+    }
+
+    .print-table-compact {
+      font-size: 8.5pt;
+    }
+
+    .print-table th {
+      background: #0f172a;
+      color: #ffffff;
+      text-align: left;
+      padding: 5pt 7pt;
+      border: 1px solid #cbd5e1;
+    }
+
+    .print-table td {
+      padding: 4.5pt 7pt;
+      border: 1px solid #cbd5e1;
+      color: #1e293b;
+      background: #ffffff;
+    }
+
+    .print-table tbody tr:nth-child(odd) td {
+      background: #f8fafc;
+    }
+
+    .print-notes {
+      margin-top: 10pt;
+      font-size: 9pt;
+      color: #64748b;
+    }
+
+    .print-footer {
+      font-size: 8.5pt;
+      color: #94a3b8;
+      text-align: right;
+    }
+  }
+</style>

@@ -316,24 +316,27 @@ const latestPosts = (await getCollection('posts', ({ data }) => !data.draft))
             </div>
             <div class="space-y-3">
               {
-                secondaryProjects.map((proj) => (
-                  <a
-                    href="/projects"
-                    class="group block rounded-xl border border-zinc-200/80 dark:border-white/[0.06] bg-zinc-50/90 dark:bg-white/[0.02] p-3 hover:border-emerald-500/40 transition-colors"
-                  >
-                    <div class="flex items-center justify-between">
-                      <span class="text-sm font-semibold text-zinc-900 dark:text-zinc-100 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
-                        {proj.data.title}
-                      </span>
-                      <span class="font-mono text-[10px] text-zinc-500 dark:text-zinc-400">
-                        {proj.data.status}
-                      </span>
-                    </div>
-                    <p class="mt-1 line-clamp-1 text-xs text-zinc-500 dark:text-zinc-400">
-                      {proj.data.description}
-                    </p>
-                  </a>
-                ))
+                secondaryProjects.map((proj) => {
+                  const href = proj.data.url?.startsWith('/') ? proj.data.url : '/projects';
+                  return (
+                    <a
+                      href={href}
+                      class="group block rounded-xl border border-zinc-200/80 dark:border-white/[0.06] bg-zinc-50/90 dark:bg-white/[0.02] p-3 hover:border-emerald-500/40 transition-colors"
+                    >
+                      <div class="flex items-center justify-between">
+                        <span class="text-sm font-semibold text-zinc-900 dark:text-zinc-100 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
+                          {proj.data.title}
+                        </span>
+                        <span class="font-mono text-[10px] text-zinc-500 dark:text-zinc-400">
+                          {proj.data.status}
+                        </span>
+                      </div>
+                      <p class="mt-1 line-clamp-1 text-xs text-zinc-500 dark:text-zinc-400">
+                        {proj.data.description}
+                      </p>
+                    </a>
+                  );
+                })
               }
             </div>
           </SpotlightCard>

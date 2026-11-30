@@ -17,6 +17,8 @@
     "@tailwindcss/typography": "latest",
     "@tailwindcss/vite": "latest",
     "astro": "latest",
+    "pdfjs-dist": "^6.5.438",
+    "pptxgenjs": "^4.0.1",
     "tailwindcss": "latest"
   },
   "devDependencies": {
